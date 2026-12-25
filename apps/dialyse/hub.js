@@ -1,8 +1,10 @@
 // apps/dialyse/hub.js
 export function renderDialyseHub(container, openSubApp, state) {
   const d = state.dialyse || {};
-  const lastWeight = d.gewicht?.laatste ?? '—';
-  const lastTime = d.tijden?.samenvatting ?? 'Geen sessie';
+  const actief = d.actief || {};
+  const regelsCount = Array.isArray(d.regels) ? d.regels.length : 0;
+  const lastWeight = actief.preGewicht != null ? `${actief.preGewicht} kg` : '—';
+  const lastTime = actief.startDatum ? `${actief.startDatum} ${actief.startTijd || ''}` : 'Geen sessie';
 
   container.innerHTML = `
     <div class="back-bar">
@@ -20,17 +22,22 @@ export function renderDialyseHub(container, openSubApp, state) {
       <div class="tile" data-sub="gewicht">
         <div class="tile-icon">⚖️</div>
         <div class="tile-title">Gewicht</div>
-        <div class="tile-sub">Laatste: ${lastWeight}</div>
+        <div class="tile-sub">Pre: ${lastWeight}</div>
       </div>
       <div class="tile" data-sub="toediening">
         <div class="tile-icon">🧪</div>
         <div class="tile-title">Toediening / Test</div>
-        <div class="tile-sub">Logs &amp; checks</div>
+        <div class="tile-sub">EPO, IJzer &amp; Shunt</div>
       </div>
       <div class="tile" data-sub="verpleging">
         <div class="tile-icon">🩺</div>
         <div class="tile-title">Verpleging</div>
-        <div class="tile-sub">BP, HR &amp; notities</div>
+        <div class="tile-sub">Namen &amp; verslag</div>
+      </div>
+      <div class="tile" data-sub="overzicht">
+        <div class="tile-icon">📋</div>
+        <div class="tile-title">Overzicht</div>
+        <div class="tile-sub">${regelsCount} regels</div>
       </div>
     </div>
   `;

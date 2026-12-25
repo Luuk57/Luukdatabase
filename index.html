@@ -51,6 +51,11 @@
         <div class="tile-title">Dialyse</div>
         <div class="tile-sub" id="subDialyse">0 regels · droog 109 kg</div>
       </a>
+      <a class="tile" href="./vocht.html">
+        <div class="tile-icon">💧</div>
+        <div class="tile-title">Vochtinname</div>
+        <div class="tile-sub" id="subVocht">0 / 1000 ml vandaag</div>
+      </a>
       <div class="tile" onclick="toggleLogin()">
         <div class="tile-icon">🔐</div>
         <div class="tile-title">Login &amp; DB</div>
@@ -138,6 +143,15 @@
       const count = (s.dialyse?.regels || []).length;
       const dry = s.dialyse?.instellingen?.droogGewicht ?? 109;
       document.getElementById('subDialyse').textContent = `${count} regels · droog ${dry} kg`;
+
+      const limit24 = Number(s.dialyse?.instellingen?.fluidLimit) || 1000;
+      const now = new Date();
+      const startTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+      const sum24 = (s.vocht?.logs || []).reduce((acc, l) => {
+        const ms = Date.parse(l.ts);
+        return (Number.isFinite(ms) && ms >= startTodayMs) ? acc + (Number(l.ml) || 0) : acc;
+      }, 0);
+      document.getElementById('subVocht').textContent = `${sum24} / ${limit24} ml vandaag`;
     }
 
     window.pullData = async () => {

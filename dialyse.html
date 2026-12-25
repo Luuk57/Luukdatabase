@@ -59,7 +59,6 @@
   </nav>
 
   <main>
-    <!-- Banner wanneer een gearchiveerde regel wordt bewerkt -->
     <div class="edit-banner" id="editBanner">
       <strong id="editBannerText">✏️ Je bewerkt een gearchiveerde regel</strong>
       <button class="btn btn-sm btn-orange" onclick="stopEditingRegel()">Stoppen (terug naar actief)</button>
@@ -97,10 +96,10 @@
       </div>
       <div class="grid">
         <div><label>Drooggewicht (kg)</label><input id="dry" type="number" step="0.1" oninput="calcUf()" /></div>
-        <div><label>Pre-gewicht (kg)</label><input id="pre" type="number" step="0.1" oninput="calcUf()" /></div>
-        <div><label>Post-gewicht (kg)</label><input id="post" type="number" step="0.1" /></div>
+        <div><label>Pre-gewicht (kg)</label><input id="pre" type="number" step="0.1" oninput="calcUf(); calcWerkUf(true);" /></div>
+        <div><label>Post-gewicht (kg)</label><input id="post" type="number" step="0.1" oninput="calcWerkUf(true);" /></div>
         <div><label>Ingesteld UF (L)</label><input id="ingUf" type="number" step="0.05" /></div>
-        <div><label>Werkelijke UF (L)</label><input id="werkUf" type="number" step="0.05" /></div>
+        <div><label>Werkelijke UF (L) = Pre − Post</label><input id="werkUf" type="number" step="0.05" /></div>
       </div>
       <div class="row"><button class="btn btn-green" onclick="saveGewicht()">Opslaan</button></div>
       <div class="msg" id="msgGewicht"></div>
@@ -192,6 +191,16 @@
       return dt.toISOString().slice(0, 10);
     }
 
+    function getEffectiveWerkUf(r) {
+      if (r && r.preGewicht != null && r.postGewicht != null && Number.isFinite(Number(r.preGewicht)) && Number.isFinite(Number(r.postGewicht))) {
+        return Number((Number(r.preGewicht) - Number(r.postGewicht)).toFixed(2));
+      }
+      if (r && r.werkelijkUf != null && Number.isFinite(Number(r.werkelijkUf))) {
+        return Number(Number(r.werkelijkUf).toFixed(2));
+      }
+      return null;
+    }
+
     const defaultInstellingen = () => ({ droogGewicht: 109, ufOrange: 4.0, ufRed: 4.5, fluidLimit: 1000 });
     const makeSession = (dry = 109) => ({
       id: today() + '_' + Math.random().toString(36).slice(2, 6),
@@ -213,7 +222,6 @@
     state.dialyse.instellingen = { ...defaultInstellingen(), ...(state.dialyse.instellingen || {}) };
     if (!state.dialyse.actief) state.dialyse.actief = makeSession(state.dialyse.instellingen.droogGewicht);
 
-    // null = actieve sessie bewerken, getal (0, 1, ...) = gearchiveerde regel bewerken
     let editingRegelIndex = null;
 
     function getTargetRecord() {
@@ -266,8 +274,7 @@
     });
 
     window.editRegel = (idx) => {
-      editingRegelIndex = idx; // -1 = actief
-      if (editingRegelIndex < 0) editingRegelIndex = null;
+      editingRegelIndex = idx < 0 ? null : idx;
       renderAll();
       openTab('tijden');
     };
@@ -332,11 +339,30 @@
       ufAdv.style.color = uf >= cfg.ufRed ? 'var(--red)' : uf >= cfg.ufOrange ? 'var(--orange)' : 'var(--green)';
     };
 
+    window.calcWerkUf = (force = false) => {
+      const p = parseFloat(pre.value);
+      const po = parseFloat(post.value);
+      if (!Number.isFinite(p) || !Number.isFinite(po)) return;
+      if (force || werkUf.value === '') {
+        werkUf.value = (p - po).toFixed(2);
+      }
+    };
+
     window.saveGewicht = () => {
       const n = (id) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : null; };
       const d = n('dry') ?? state.dialyse.instellingen.droogGewicht ?? 109;
       const p = n('pre');
-      patchTarget({ droogGewicht: d, preGewicht: p, postGewicht: n('post'), ingesteldUf: n('ingUf'), werkelijkUf: n('werkUf'), ufAdvies: p != null ? Number((p - d + 0.3).toFixed(2)) : null });
+      const po = n('post');
+      let werk = n('werkUf');
+      if (p != null && po != null) werk = Number((p - po).toFixed(2));
+      patchTarget({
+        droogGewicht: d,
+        preGewicht: p,
+        postGewicht: po,
+        ingesteldUf: n('ingUf'),
+        werkelijkUf: werk,
+        ufAdvies: p != null ? Number((p - d + 0.3).toFixed(2)) : null
+      });
       msgGewicht.textContent = editingRegelIndex !== null ? `Gearchiveerde regel ${editingRegelIndex + 1} bijgewerkt.` : 'Opgeslagen.';
     };
 
@@ -409,7 +435,6 @@
       saveAll();
     };
 
-    // Professioneel Medisch PDF Rapport
     window.exportMedicalPdf = (target) => {
       const cfg = state.dialyse.instellingen;
       const list = target === 'all'
@@ -432,6 +457,10 @@
           ? (i === 0 ? 'Actieve sessie' : `Sessie ${i}`)
           : (target === 'actief' ? 'Actieve sessie' : `Sessie ${target + 1}`);
         const mode = (r.dagNacht || 'nacht').toUpperCase();
+        const werkUf = getEffectiveWerkUf(r);
+        const ingUf = r.ingesteldUf != null && Number.isFinite(Number(r.ingesteldUf)) ? Number(r.ingesteldUf) : null;
+        const diffUf = werkUf != null && ingUf != null ? Number((werkUf - ingUf).toFixed(2)) : null;
+
         const epo = r.epoActief ? `Ja (${esc(r.epoWaarde || '—')})` : 'Nee';
         const ijzer = r.ijzerActief ? `Ja (${esc(r.ijzerWaarde || '—')})` : 'Nee';
         const shunt = r.shuntflowActief ? `Ja (${esc(r.shuntflowResultaat || '—')})` : 'Nee';
@@ -458,8 +487,8 @@
                 </tr>
                 <tr>
                   <th>UF-advies</th><td style="font-weight:700; color:${ufColor(r.ufAdvies)};">${r.ufAdvies != null ? `${Number(r.ufAdvies).toFixed(2)} L` : '—'}</td>
-                  <th>Ingesteld UF</th><td>${r.ingesteldUf != null ? `${Number(r.ingesteldUf).toFixed(2)} L` : '—'}</td>
-                  <th>Werkelijk UF</th><td>${r.werkelijkUf != null ? `${Number(r.werkelijkUf).toFixed(2)} L` : '—'}</td>
+                  <th>Ingesteld UF</th><td>${ingUf != null ? `${ingUf.toFixed(2)} L` : '—'}</td>
+                  <th>Werkelijk UF</th><td>${werkUf != null ? `${werkUf.toFixed(2)} L` : '—'}${diffUf != null ? ` <span class="meta">(${diffUf >= 0 ? '+' : ''}${diffUf.toFixed(2)} vs ing.)</span>` : ''}</td>
                 </tr>
                 <tr>
                   <th>EPO</th><td>${epo}</td>
@@ -559,7 +588,8 @@
       pre.value = a.preGewicht ?? '';
       post.value = a.postGewicht ?? '';
       ingUf.value = a.ingesteldUf ?? '';
-      werkUf.value = a.werkelijkUf ?? '';
+      const effWerk = getEffectiveWerkUf(a);
+      werkUf.value = effWerk != null ? effWerk.toFixed(2) : '';
       window.calcUf();
 
       chkEpo.checked = !!a.epoActief; valEpo.value = a.epoWaarde || '';
@@ -575,7 +605,9 @@
       cfgFluidLimit.value = cfg.fluidLimit;
 
       const all = [state.dialyse.actief, ...(state.dialyse.regels || [])];
-      overzichtCards.innerHTML = all.map((r, i) => `
+      overzichtCards.innerHTML = all.map((r, i) => {
+        const wUf = getEffectiveWerkUf(r);
+        return `
         <div class="card" style="border-left:4px solid ${i === 0 ? 'var(--accent)' : 'var(--green)'};">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <strong>${i === 0 ? 'ACTIEF' : `Regel ${i}`} (${(r.dagNacht || 'nacht').toUpperCase()})</strong>
@@ -587,13 +619,14 @@
           </div>
           <div style="font-size:0.9rem; margin-top:8px; line-height:1.5;">
             Afspraak: ${esc(r.afspraakDatum||'—')} ${esc(r.afspraakTijd||'')} | Start: ${esc(r.startDatum||'—')} ${esc(r.startTijd||'')} | Stop: ${esc(r.stopDatum||'—')} ${esc(r.stopTijd||'')}<br>
-            Dr/Pre/Post: ${esc(r.droogGewicht??cfg.droogGewicht)} / ${esc(r.preGewicht??'—')} / ${esc(r.postGewicht??'—')} kg | UF Adv/Ing/Werk: ${esc(r.ufAdvies??'—')} / ${esc(r.ingesteldUf??'—')} / ${esc(r.werkelijkUf??'—')} L<br>
+            Dr/Pre/Post: ${esc(r.droogGewicht??cfg.droogGewicht)} / ${esc(r.preGewicht??'—')} / ${esc(r.postGewicht??'—')} kg | UF Adv/Ing/Werk: ${esc(r.ufAdvies??'—')} / ${esc(r.ingesteldUf??'—')} / ${esc(wUf!=null?wUf.toFixed(2):'—')} L<br>
             EPO: ${r.epoActief ? `Ja (${esc(r.epoWaarde||'')})` : 'Nee'} | IJzer: ${r.ijzerActief ? `Ja (${esc(r.ijzerWaarde||'')})` : 'Nee'} | Shunt: ${r.shuntflowActief ? `Ja (${esc(r.shuntflowResultaat||'')})` : 'Nee'}<br>
             BP/HR: ${esc(r.bpSys&&r.bpDia?`${r.bpSys}/${r.bpDia}`:'—')} / ${esc(r.hartslag?`${r.hartslag} bpm`:'—')} | Verpleging: ${esc((r.verpleegkundigen||[]).join(', ')||'—')}
             ${r.verslag ? `<div style="margin-top:6px; color:var(--muted);">${esc(r.verslag).replace(/\n/g,'<br>')}</div>` : ''}
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     onAuthStateChanged(auth, async (u) => {

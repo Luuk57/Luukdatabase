@@ -163,6 +163,7 @@
     import { renderGewicht } from './apps/dialyse/gewicht.js';
     import { renderToediening } from './apps/dialyse/toediening.js';
     import { renderVerpleging } from './apps/dialyse/verpleging.js';
+    import { renderDialyseOverzicht } from './apps/dialyse/overzicht.js';
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -200,16 +201,19 @@
     }
 
     function makeDialyseCtx() {
-      const getDialyse = () => store.getState().dialyse || { actief: null, regels: [] };
+      const getDialyse = () => store.getState().dialyse || { actief: null, regels: [], verpleegkundigenLijst: [] };
       const newSession = () => ({
         id: new Date().toISOString().slice(0, 10) + '_' + Math.random().toString(36).slice(2, 6),
+        afspraakDatum: new Date().toISOString().slice(0, 10),
         startDatum: new Date().toISOString().slice(0, 10),
+        stopDatum: new Date().toISOString().slice(0, 10),
         eindDatum: new Date().toISOString().slice(0, 10),
         droogGewicht: 109
       });
 
       return {
         navigate,
+        getDialyse,
         getActive: () => {
           const d = getDialyse();
           return d.actief || newSession();
@@ -222,7 +226,21 @@
         archiveActiveAndStartNew: () => {
           const d = getDialyse();
           const klaar = d.actief ? [{ ...d.actief, afgerondOp: new Date().toISOString() }, ...(d.regels || [])] : (d.regels || []);
-          store.setSection('dialyse', { actief: newSession(), regels: klaar }, currentUser?.uid);
+          store.setSection('dialyse', { ...d, actief: newSession(), regels: klaar }, currentUser?.uid);
+        },
+        getNurses: () => getDialyse().verpleegkundigenLijst || [],
+        addNurse: (name) => {
+          const d = getDialyse();
+          const list = Array.isArray(d.verpleegkundigenLijst) ? d.verpleegkundigenLijst : [];
+          if (!list.includes(name)) {
+            store.setSection('dialyse', { ...d, verpleegkundigenLijst: [...list, name] }, currentUser?.uid);
+          }
+        },
+        deleteRegel: (idx) => {
+          const d = getDialyse();
+          const regels = [...(d.regels || [])];
+          regels.splice(idx, 1);
+          store.setSection('dialyse', { ...d, regels }, currentUser?.uid);
         }
       };
     }
@@ -231,6 +249,7 @@
       const vochtTotal = (state.vocht?.fluids || []).reduce((s, x) => s + Number(x.ml || 0), 0);
       const rittenCount = (state.vervoer?.ritten || []).length;
       const archiefCount = (state.archief?.items || []).length;
+      const dialyseRegels = (state.dialyse?.regels || []).length;
 
       mount.innerHTML = `
         <div class="grid">
@@ -247,7 +266,7 @@
           <div class="tile" data-nav="dialyse">
             <div class="tile-icon">🩺</div>
             <div class="tile-title">Dialyse</div>
-            <div class="tile-sub">4 sub-apps</div>
+            <div class="tile-sub">${dialyseRegels} opgeslagen</div>
           </div>
           <div class="tile" data-nav="archief">
             <div class="tile-icon">📁</div>
@@ -327,6 +346,7 @@
         if (sub === 'gewicht') return renderGewicht(mount, ctx);
         if (sub === 'toediening') return renderToediening(mount, ctx);
         if (sub === 'verpleging') return renderVerpleging(mount, ctx);
+        if (sub === 'overzicht') return renderDialyseOverzicht(mount, ctx);
       }
 
       mount.innerHTML = `

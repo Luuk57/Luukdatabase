@@ -1,8 +1,9 @@
-const CACHE_NAME = 'wagt-os-clean-v1';
+const CACHE_NAME = 'wagt-os-clean-v4';
 const ASSETS = [
   './',
   './index.html',
   './dialyse.html',
+  './vocht.html',
   './manifest.json'
 ];
 

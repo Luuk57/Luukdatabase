@@ -13,8 +13,9 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
-    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; position: sticky; top: 0; z-index: 10; }
     .brand { font-size: 1.25rem; font-weight: 700; }
+    .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .status { font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
     .dot.locked { background: var(--red); }
@@ -28,7 +29,7 @@
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-top: 16px; }
     input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 1rem; margin-top: 8px; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-    .btn { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); padding: 11px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    .btn { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); padding: 9px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 0.92rem; }
     .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
     .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
     .msg { font-size: 0.9rem; color: var(--muted); margin-top: 10px; }
@@ -37,7 +38,10 @@
 <body>
   <header>
     <div class="brand">L. Wagt OS</div>
-    <div class="status"><span class="dot locked" id="dbDot"></span><span id="dbStatus">Niet ingelogd</span></div>
+    <div class="header-right">
+      <button type="button" class="btn" id="btnFullscreen" onclick="toggleFullscreen()">⛶ Volledig</button>
+      <div class="status"><span class="dot locked" id="dbDot"></span><span id="dbStatus">Niet ingelogd</span></div>
+    </div>
   </header>
 
   <main>
@@ -45,7 +49,7 @@
       <a class="tile" href="./dialyse.html">
         <div class="tile-icon">🩺</div>
         <div class="tile-title">Dialyse</div>
-        <div class="tile-sub" id="subDialyse">0 regels</div>
+        <div class="tile-sub" id="subDialyse">0 regels · droog 109 kg</div>
       </a>
       <div class="tile" onclick="toggleLogin()">
         <div class="tile-icon">🔐</div>
@@ -88,6 +92,33 @@
     const auth = getAuth(app);
     let user = null;
 
+    function syncFullscreenButton() {
+      const btn = document.getElementById('btnFullscreen');
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      btn.textContent = isFs ? '🗗 Venster' : '⛶ Volledig';
+    }
+
+    window.toggleFullscreen = async () => {
+      try {
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        if (!isFs) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        } else {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+      } catch (e) {
+        document.getElementById('authMsg').textContent = 'Volledig scherm niet ondersteund op dit scherm: ' + e.message;
+      } finally {
+        syncFullscreenButton();
+      }
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreenButton);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
+
     window.toggleLogin = () => {
       const el = document.getElementById('loginCard');
       el.style.display = el.style.display === 'none' ? 'block' : 'none';
@@ -105,7 +136,8 @@
     function renderCounts() {
       const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       const count = (s.dialyse?.regels || []).length;
-      document.getElementById('subDialyse').textContent = `${count} regels`;
+      const dry = s.dialyse?.instellingen?.droogGewicht ?? 109;
+      document.getElementById('subDialyse').textContent = `${count} regels · droog ${dry} kg`;
     }
 
     window.pullData = async () => {
@@ -141,6 +173,7 @@
       }
     });
 
+    syncFullscreenButton();
     renderCounts();
   </script>
 </body>

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dialyse – L. Wagt OS</title>
+  <meta name="theme-color" content="#161b22" />
+  <style>
+    :root {
+      --bg: #0d1117; --surface: #161b22; --surface-hover: #21262d; --border: #30363d;
+      --text: #e6edf3; --muted: #8b949e; --accent: #2f81f7; --green: #238636; --orange: #d29922; --red: #da3633;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
+    .left { display: flex; align-items: center; gap: 10px; }
+    .btn { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); padding: 9px 13px; border-radius: 10px; font-weight: 600; text-decoration: none; cursor: pointer; font-size: 0.95rem; }
+    .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.85rem; }
+    .subtabs { display: flex; gap: 6px; padding: 10px 16px; overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .subtab { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .subtab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 0.86rem; color: var(--muted); margin-top: 10px; }
+    input, textarea, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 11px; font-size: 1rem; margin-top: 5px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+    .msg { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; }
+    .dot.ok { background: var(--green); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="left">
+      <a class="btn" href="./index.html">⬅ Launcher</a>
+      <strong>Dialyse</strong>
+    </div>
+    <div style="font-size:0.85rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
+      <span class="dot" id="syncDot"></span><span id="syncTxt">Lokaal</span>
+    </div>
+  </header>
+
+  <nav class="subtabs" id="tabs">
+    <button class="subtab active" data-p="tijden">⏱️ Tijden</button>
+    <button class="subtab" data-p="gewicht">⚖️ Gewicht</button>
+    <button class="subtab" data-p="toediening">🧪 Toediening/Test</button>
+    <button class="subtab" data-p="verpleging">🩺 Verpleging</button>
+    <button class="subtab" data-p="overzicht">📋 Overzicht</button>
+  </nav>
+
+  <main>
+    <section id="p-tijden" class="card panel">
+      <div class="grid">
+        <div><label>Afspraak datum</label><input id="afspraakDatum" type="date" /></div>
+        <div><label>Afspraak tijd</label><input id="afspraakTijd" type="time" /></div>
+        <div><label>Start datum</label><input id="startDatum" type="date" /></div>
+        <div><label>Start tijd</label><input id="startTijd" type="time" /></div>
+        <div><label>Stop datum</label><input id="stopDatum" type="date" /></div>
+        <div><label>Stop tijd</label><input id="stopTijd" type="time" /></div>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" onclick="nowField('start')">Nu starten</button>
+        <button class="btn btn-primary" onclick="nowField('stop')">Nu stoppen</button>
+        <button class="btn btn-green" onclick="saveTijden()">Opslaan</button>
+      </div>
+      <div class="msg" id="msgTijden"></div>
+    </section>
+
+    <section id="p-gewicht" class="card panel" style="display:none;">
+      <div class="card" style="background:var(--bg); text-align:center;">
+        <div style="color:var(--muted);">UF-advies (pre − droog + 0.3)</div>
+        <div id="ufAdv" style="font-size:2.2rem; font-weight:800;">—</div>
+      </div>
+      <div class="grid">
+        <div><label>Drooggewicht (kg)</label><input id="dry" type="number" step="0.1" oninput="calcUf()" /></div>
+        <div><label>Pre-gewicht (kg)</label><input id="pre" type="number" step="0.1" oninput="calcUf()" /></div>
+        <div><label>Post-gewicht (kg)</label><input id="post" type="number" step="0.1" /></div>
+        <div><label>Ingesteld UF (L)</label><input id="ingUf" type="number" step="0.05" /></div>
+        <div><label>Werkelijke UF (L)</label><input id="werkUf" type="number" step="0.05" /></div>
+      </div>
+      <div class="row"><button class="btn btn-green" onclick="saveGewicht()">Opslaan</button></div>
+      <div class="msg" id="msgGewicht"></div>
+    </section>
+
+    <section id="p-toediening" class="card panel" style="display:none;">
+      <div class="row">
+        <label style="margin:0; display:flex; align-items:center; gap:8px; color:var(--text);"><input id="chkEpo" type="checkbox" style="width:auto; margin:0;" /> EPO</label>
+        <input id="valEpo" type="text" placeholder="Dosis / opmerking EPO" style="flex:1; min-width:180px; margin:0;" />
+      </div>
+      <div class="row">
+        <label style="margin:0; display:flex; align-items:center; gap:8px; color:var(--text);"><input id="chkIjzer" type="checkbox" style="width:auto; margin:0;" /> IJzer</label>
+        <input id="valIjzer" type="text" placeholder="Dosis / opmerking IJzer" style="flex:1; min-width:180px; margin:0;" />
+      </div>
+      <div class="row">
+        <label style="margin:0; display:flex; align-items:center; gap:8px; color:var(--text);"><input id="chkShunt" type="checkbox" onchange="toggleShunt()" style="width:auto; margin:0;" /> Shuntflow meting</label>
+        <input id="valShunt" type="text" placeholder="Resultaat shuntflow" style="flex:1; min-width:180px; margin:0; display:none;" />
+      </div>
+      <label>Tests / bijzonderheden</label>
+      <textarea id="tests" rows="3"></textarea>
+      <div class="row"><button class="btn btn-green" onclick="saveToed()">Opslaan</button></div>
+      <div class="msg" id="msgToed"></div>
+    </section>
+
+    <section id="p-verpleging" class="card panel" style="display:none;">
+      <label>Zelflerende verpleegkundige-dropdown (meerdere namen mogelijk)</label>
+      <div class="row">
+        <select id="nurseSel" onchange="pickNurse()" style="flex:1; min-width:180px; margin:0;"></select>
+        <input id="nurseInp" list="nurseList" type="text" placeholder="Nieuwe naam..." style="flex:1; min-width:180px; margin:0;" />
+        <datalist id="nurseList"></datalist>
+        <button class="btn btn-primary" onclick="addNurse()">+ Toevoegen</button>
+      </div>
+      <div class="row" id="nurseChips"></div>
+      <div class="grid">
+        <div><label>BP sys</label><input id="sys" type="number" /></div>
+        <div><label>BP dia</label><input id="dia" type="number" /></div>
+        <div><label>Hartslag</label><input id="hr" type="number" /></div>
+      </div>
+      <label>Verslag</label>
+      <textarea id="verslag" rows="7"></textarea>
+      <div class="row">
+        <button class="btn btn-green" onclick="saveVerp()">Opslaan</button>
+        <button class="btn btn-primary" onclick="archiveSession()">Afronden &amp; archiveren</button>
+      </div>
+      <div class="msg" id="msgVerp"></div>
+    </section>
+
+    <section id="p-overzicht" class="panel" style="display:none;">
+      <div id="overzichtCards"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD27wtK0_4CNYDnJ6bIYpNw2bAMR2EpCRw",
+      authDomain: "luukprof.firebaseapp.com",
+      databaseURL: "https://luukprof-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "luukprof",
+      storageBucket: "luukprof.firebasestorage.app",
+      messagingSenderId: "582237613252",
+      appId: "1:582237613252:web:a93636bac55dd5e1502d91"
+    };
+    const STORAGE_KEY = 'wagt_os_clean_v1';
+    const today = () => new Date().toISOString().slice(0, 10);
+    const makeSession = () => ({ id: today() + '_' + Math.random().toString(36).slice(2, 6), afspraakDatum: today(), startDatum: today(), stopDatum: today(), droogGewicht: 109 });
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state.dialyse = { actief: makeSession(), regels: [], verpleegkundigenLijst: [], ...(state.dialyse || {}) };
+    if (!state.dialyse.actief) state.dialyse.actief = makeSession();
+    let draftNurses = [...(state.dialyse.actief.verpleegkundigen || [])];
+
+    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    let user = null;
+
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    function saveAll() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+      pushRemote().catch(() => {});
+    }
+
+    async function pushRemote() {
+      if (!user) return;
+      const token = await user.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${user.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+      document.getElementById('syncDot').className = res.ok ? 'dot ok' : 'dot';
+      document.getElementById('syncTxt').textContent = res.ok ? 'Gesynct' : 'Fout';
+    }
+
+    document.querySelectorAll('#tabs .subtab').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('#tabs .subtab').forEach((x) => x.classList.toggle('active', x === b));
+        document.querySelectorAll('main > .panel').forEach((p) => { p.style.display = p.id === 'p-' + b.dataset.p ? 'block' : 'none'; });
+      });
+    });
+
+    window.nowField = (k) => {
+      const t = new Date().toTimeString().slice(0, 5);
+      if (k === 'start') { startDatum.value = today(); startTijd.value = t; }
+      else { stopDatum.value = today(); stopTijd.value = t; }
+    };
+
+    function patchActief(p) { state.dialyse.actief = { ...state.dialyse.actief, ...p }; saveAll(); }
+
+    window.saveTijden = () => {
+      patchActief({ afspraakDatum: afspraakDatum.value, afspraakTijd: afspraakTijd.value, startDatum: startDatum.value, startTijd: startTijd.value, stopDatum: stopDatum.value, stopTijd: stopTijd.value });
+      msgTijden.textContent = 'Opgeslagen.';
+    };
+
+    window.calcUf = () => {
+      const d = parseFloat(dry.value), p = parseFloat(pre.value);
+      if (!Number.isFinite(d) || !Number.isFinite(p)) { ufAdv.textContent = '—'; return; }
+      const uf = Number((p - d + 0.3).toFixed(2));
+      ufAdv.textContent = `${uf.toFixed(2)} L`;
+      ufAdv.style.color = uf >= 4.5 ? 'var(--red)' : uf >= 4.0 ? 'var(--orange)' : 'var(--green)';
+    };
+
+    window.saveGewicht = () => {
+      const n = (id) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : null; };
+      const d = n('dry') ?? 109, p = n('pre');
+      patchActief({ droogGewicht: d, preGewicht: p, postGewicht: n('post'), ingesteldUf: n('ingUf'), werkelijkUf: n('werkUf'), ufAdvies: p != null ? Number((p - d + 0.3).toFixed(2)) : null });
+      msgGewicht.textContent = 'Opgeslagen.';
+    };
+
+    window.toggleShunt = () => { valShunt.style.display = chkShunt.checked ? 'block' : 'none'; };
+
+    window.saveToed = () => {
+      patchActief({ epoActief: chkEpo.checked, epoWaarde: valEpo.value.trim(), ijzerActief: chkIjzer.checked, ijzerWaarde: valIjzer.value.trim(), shuntflowActief: chkShunt.checked, shuntflowResultaat: chkShunt.checked ? valShunt.value.trim() : '', tests: tests.value.trim() });
+      msgToed.textContent = 'Opgeslagen.';
+    };
+
+    window.pickNurse = () => { if (nurseSel.value && !draftNurses.includes(nurseSel.value)) draftNurses.push(nurseSel.value); nurseSel.value = ''; renderNurses(); };
+    window.addNurse = () => {
+      const v = nurseInp.value.trim(); if (!v) return;
+      if (!state.dialyse.verpleegkundigenLijst.includes(v)) state.dialyse.verpleegkundigenLijst.push(v);
+      if (!draftNurses.includes(v)) draftNurses.push(v);
+      nurseInp.value = ''; renderNurses();
+    };
+    window.rmNurse = (i) => { draftNurses.splice(i, 1); renderNurses(); };
+
+    function renderNurses() {
+      const list = state.dialyse.verpleegkundigenLijst || [];
+      nurseSel.innerHTML = '<option value="">-- Kies --</option>' + list.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      nurseList.innerHTML = list.map((n) => `<option value="${esc(n)}"></option>`).join('');
+      nurseChips.innerHTML = draftNurses.map((n, i) => `<button class="btn btn-sm" onclick="rmNurse(${i})">${esc(n)} ✕</button>`).join('');
+    }
+
+    window.saveVerp = () => {
+      const i = (id) => { const v = parseInt(document.getElementById(id).value, 10); return Number.isFinite(v) ? v : null; };
+      patchActief({ verpleegkundigen: [...draftNurses], bpSys: i('sys'), bpDia: i('dia'), hartslag: i('hr'), verslag: verslag.value });
+      msgVerp.textContent = 'Opgeslagen.';
+    };
+
+    window.archiveSession = () => {
+      window.saveVerp();
+      if (!confirm('Archiveren en nieuwe regel starten?')) return;
+      state.dialyse.regels.unshift({ ...state.dialyse.actief, afgerondOp: new Date().toISOString() });
+      state.dialyse.actief = makeSession();
+      draftNurses = [];
+      saveAll();
+      document.querySelector('#tabs [data-p="overzicht"]').click();
+    };
+
+    window.delRegel = (idx) => { if (!confirm('Regel verwijderen?')) return; state.dialyse.regels.splice(idx, 1); saveAll(); };
+
+    function renderAll() {
+      const a = state.dialyse.actief;
+      afspraakDatum.value = a.afspraakDatum || today(); afspraakTijd.value = a.afspraakTijd || '';
+      startDatum.value = a.startDatum || today(); startTijd.value = a.startTijd || '';
+      stopDatum.value = a.stopDatum || today(); stopTijd.value = a.stopTijd || '';
+      dry.value = a.droogGewicht ?? 109; pre.value = a.preGewicht ?? ''; post.value = a.postGewicht ?? '';
+      ingUf.value = a.ingesteldUf ?? ''; werkUf.value = a.werkelijkUf ?? ''; calcUf();
+      chkEpo.checked = !!a.epoActief; valEpo.value = a.epoWaarde || '';
+      chkIjzer.checked = !!a.ijzerActief; valIjzer.value = a.ijzerWaarde || '';
+      chkShunt.checked = !!a.shuntflowActief; valShunt.value = a.shuntflowResultaat || ''; valShunt.style.display = a.shuntflowActief ? 'block' : 'none';
+      tests.value = a.tests || '';
+      draftNurses = [...(a.verpleegkundigen || [])]; renderNurses();
+      sys.value = a.bpSys ?? ''; dia.value = a.bpDia ?? ''; hr.value = a.hartslag ?? ''; verslag.value = a.verslag || '';
+
+      const all = [a, ...(state.dialyse.regels || [])];
+      overzichtCards.innerHTML = all.map((r, i) => `
+        <div class="card" style="border-left:4px solid ${i === 0 ? 'var(--accent)' : 'var(--green)'};">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${i === 0 ? 'ACTIEF' : `Regel ${i}`}</strong>
+            ${i > 0 ? `<button class="btn btn-red btn-sm" onclick="delRegel(${i - 1})">Verwijderen</button>` : ''}
+          </div>
+          <div style="font-size:0.9rem; margin-top:8px; line-height:1.5;">
+            Afspraak: ${esc(r.afspraakDatum||'—')} ${esc(r.afspraakTijd||'')} | Start: ${esc(r.startDatum||'—')} ${esc(r.startTijd||'')} | Stop: ${esc(r.stopDatum||'—')} ${esc(r.stopTijd||'')}<br>
+            Dr/Pre/Post: ${esc(r.droogGewicht??109)} / ${esc(r.preGewicht??'—')} / ${esc(r.postGewicht??'—')} kg | UF Adv/Ing/Werk: ${esc(r.ufAdvies??'—')} / ${esc(r.ingesteldUf??'—')} / ${esc(r.werkelijkUf??'—')} L<br>
+            EPO: ${r.epoActief ? `Ja (${esc(r.epoWaarde||'')})` : 'Nee'} | IJzer: ${r.ijzerActief ? `Ja (${esc(r.ijzerWaarde||'')})` : 'Nee'} | Shunt: ${r.shuntflowActief ? `Ja (${esc(r.shuntflowResultaat||'')})` : 'Nee'}<br>
+            BP/HR: ${esc(r.bpSys&&r.bpDia?`${r.bpSys}/${r.bpDia}`:'—')} / ${esc(r.hartslag?`${r.hartslag} bpm`:'—')} | Verpleging: ${esc((r.verpleegkundigen||[]).join(', ')||'—')}
+            ${r.verslag ? `<div style="margin-top:6px; color:var(--muted);">${esc(r.verslag).replace(/\n/g,'<br>')}</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    onAuthStateChanged(auth, async (u) => {
+      user = u;
+      if (!u) return;
+      const token = await u.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${u.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (data) {
+          state = { ...data, dialyse: { actief: makeSession(), regels: [], verpleegkundigenLijst: [], ...(data.dialyse || {}) } };
+          if (!state.dialyse.actief) state.dialyse.actief = makeSession();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+        }
+        document.getElementById('syncDot').className = 'dot ok';
+        document.getElementById('syncTxt').textContent = 'Gesynct';
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

@@ -36,6 +36,7 @@
     .mode-pill button { background: var(--bg); color: var(--muted); border: none; padding: 10px 16px; font-weight: 700; cursor: pointer; }
     .mode-pill button.active { background: var(--accent); color: #fff; }
     .edit-banner { background: rgba(210, 153, 34, 0.16); border: 1px solid var(--orange); color: var(--text); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; display: none; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .duration-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-top: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
   </style>
 </head>
 <body>
@@ -77,10 +78,16 @@
         <div><label>Afspraak datum</label><input id="afspraakDatum" type="date" onchange="syncDatesFromAfspraak()" /></div>
         <div><label>Afspraak tijd</label><input id="afspraakTijd" type="time" /></div>
         <div><label>Start datum (= Afspraak)</label><input id="startDatum" type="date" readonly /></div>
-        <div><label>Start tijd</label><input id="startTijd" type="time" /></div>
+        <div><label>Start tijd</label><input id="startTijd" type="time" oninput="refreshDuration()" /></div>
         <div><label>Stop datum</label><input id="stopDatum" type="date" readonly /></div>
-        <div><label>Stop tijd</label><input id="stopTijd" type="time" /></div>
+        <div><label>Stop tijd</label><input id="stopTijd" type="time" oninput="refreshDuration()" /></div>
       </div>
+
+      <div class="duration-box">
+        <span style="color:var(--muted);">Duur (stop − start)</span>
+        <strong id="duurDisplay" style="font-size:1.15rem; color:var(--accent);">—</strong>
+      </div>
+
       <div class="row">
         <button class="btn btn-primary" onclick="nowField('start')">Nu starten</button>
         <button class="btn btn-primary" onclick="nowField('stop')">Nu stoppen</button>
@@ -191,6 +198,38 @@
       return dt.toISOString().slice(0, 10);
     }
 
+    function parseDateTime(isoDate, hmTime) {
+      if (!isoDate || !hmTime) return null;
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const [hh, mm] = hmTime.split(':').map(Number);
+      if (![y, m, d, hh, mm].every(Number.isFinite)) return null;
+      return Date.UTC(y, m - 1, d, hh, mm);
+    }
+
+    function calcDuration(startDate, startTime, stopDate, stopTime) {
+      const sMs = parseDateTime(startDate, startTime);
+      const eMs = parseDateTime(stopDate, stopTime);
+      if (sMs == null || eMs == null) return { minutes: null, text: '—', hoursDec: null };
+      const diffMin = Math.round((eMs - sMs) / 60000);
+      if (diffMin < 0) return { minutes: diffMin, text: 'Ongeldig (stop < start)', hoursDec: null };
+      const h = Math.floor(diffMin / 60);
+      const m = diffMin % 60;
+      const hoursDec = Number((diffMin / 60).toFixed(2));
+      return {
+        minutes: diffMin,
+        hoursDec,
+        text: `${h}u ${String(m).padStart(2, '0')}m (${hoursDec.toFixed(2)} u)`
+      };
+    }
+
+    function getRecordDuration(r) {
+      if (!r) return { minutes: null, text: '—', hoursDec: null };
+      const mode = r.dagNacht === 'dag' ? 'dag' : 'nacht';
+      const sDate = r.startDatum || r.afspraakDatum;
+      const eDate = r.stopDatum || (mode === 'nacht' ? addDays(sDate, 1) : sDate);
+      return calcDuration(sDate, r.startTijd, eDate, r.stopTijd);
+    }
+
     function getEffectiveWerkUf(r) {
       if (r && r.preGewicht != null && r.postGewicht != null && Number.isFinite(Number(r.preGewicht)) && Number.isFinite(Number(r.postGewicht))) {
         return Number((Number(r.preGewicht) - Number(r.postGewicht)).toFixed(2));
@@ -290,6 +329,12 @@
       btnNacht.classList.toggle('active', currentShiftMode === 'nacht');
     }
 
+    window.refreshDuration = () => {
+      const dur = calcDuration(startDatum.value, startTijd.value, stopDatum.value, stopTijd.value);
+      duurDisplay.textContent = dur.text;
+      duurDisplay.style.color = dur.minutes != null && dur.minutes < 0 ? 'var(--red)' : 'var(--accent)';
+    };
+
     window.setShiftMode = (mode) => {
       currentShiftMode = mode === 'dag' ? 'dag' : 'nacht';
       paintShiftButtons();
@@ -301,6 +346,7 @@
       afspraakDatum.value = afs;
       startDatum.value = afs;
       stopDatum.value = currentShiftMode === 'nacht' ? addDays(afs, 1) : afs;
+      window.refreshDuration();
     };
 
     window.nowField = (k) => {
@@ -312,10 +358,12 @@
       } else {
         stopTijd.value = t;
       }
+      window.refreshDuration();
     };
 
     window.saveTijden = () => {
       window.syncDatesFromAfspraak();
+      const dur = calcDuration(startDatum.value, startTijd.value, stopDatum.value, stopTijd.value);
       patchTarget({
         dagNacht: currentShiftMode,
         afspraakDatum: afspraakDatum.value,
@@ -323,11 +371,13 @@
         startDatum: startDatum.value,
         startTijd: startTijd.value,
         stopDatum: stopDatum.value,
-        stopTijd: stopTijd.value
+        stopTijd: stopTijd.value,
+        duurMinuten: dur.minutes != null && dur.minutes >= 0 ? dur.minutes : null,
+        duurTekst: dur.text
       });
       msgTijden.textContent = editingRegelIndex !== null
-        ? `Gearchiveerde regel ${editingRegelIndex + 1} bijgewerkt.`
-        : `Opgeslagen (${currentShiftMode === 'nacht' ? 'Nacht: stop +1 dag' : 'Dag: stop zelfde dag'}).`;
+        ? `Gearchiveerde regel ${editingRegelIndex + 1} bijgewerkt (duur: ${dur.text}).`
+        : `Opgeslagen (duur: ${dur.text}).`;
     };
 
     window.calcUf = () => {
@@ -442,6 +492,7 @@
         : [target === 'actief' ? state.dialyse.actief : state.dialyse.regels[target]];
 
       const generatedAt = new Date().toLocaleString('nl-NL', { dateStyle: 'long', timeStyle: 'short' });
+      let totalMinutes = 0;
 
       const ufColor = (val) => {
         if (val == null || !Number.isFinite(Number(val))) return '#1f2937';
@@ -457,6 +508,9 @@
           ? (i === 0 ? 'Actieve sessie' : `Sessie ${i}`)
           : (target === 'actief' ? 'Actieve sessie' : `Sessie ${target + 1}`);
         const mode = (r.dagNacht || 'nacht').toUpperCase();
+        const dur = getRecordDuration(r);
+        if (dur.minutes != null && dur.minutes >= 0) totalMinutes += dur.minutes;
+
         const werkUf = getEffectiveWerkUf(r);
         const ingUf = r.ingesteldUf != null && Number.isFinite(Number(r.ingesteldUf)) ? Number(r.ingesteldUf) : null;
         const diffUf = werkUf != null && ingUf != null ? Number((werkUf - ingUf).toFixed(2)) : null;
@@ -471,7 +525,7 @@
           <section class="session-block">
             <div class="session-head">
               <div><strong>${esc(label)}</strong> <span class="badge">${esc(mode)}</span></div>
-              <div class="meta">ID: ${esc(r.id || '—')}</div>
+              <div class="meta">Duur: <strong>${esc(dur.text)}</strong> · ID: ${esc(r.id || '—')}</div>
             </div>
             <table>
               <tbody>
@@ -507,6 +561,10 @@
         `;
       }).join('');
 
+      const totalHours = Math.floor(totalMinutes / 60);
+      const totalRemMin = totalMinutes % 60;
+      const totalText = `${totalHours}u ${String(totalRemMin).padStart(2, '0')}m (${(totalMinutes / 60).toFixed(2)} u)`;
+
       const win = window.open('', '_blank');
       if (!win) { alert('Sta pop-ups toe om het PDF-rapport te openen.'); return; }
       win.document.write(`<!DOCTYPE html>
@@ -531,7 +589,7 @@
     th { background: #f8fafc; color: #334155; font-weight: 600; width: 14%; }
     td { width: 19%; }
     .note { margin-top: 8px; padding: 8px 10px; background: #f8fafc; border-left: 3px solid #0f4c81; font-size: 9.3pt; }
-    .footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 8.5pt; color: #64748b; display: flex; justify-content: space-between; }
+    .footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 8.5pt; color: #64748b; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
     .no-print { margin-bottom: 14px; text-align: right; }
     @media print { .no-print { display: none; } }
   </style>
@@ -553,7 +611,7 @@
   ${rowsHtml}
   <footer class="footer">
     <span>UF-drempels: Groen &lt; ${esc(cfg.ufOrange)} L · Oranje ≥ ${esc(cfg.ufOrange)} L · Rood ≥ ${esc(cfg.ufRed)} L</span>
-    <span>Aantal sessies: ${list.length}</span>
+    <span>Totale duur: ${esc(totalText)} · Sessies: ${list.length}</span>
   </footer>
   <script>window.onload = () => setTimeout(() => window.print(), 250);<\/script>
 </body>
@@ -583,6 +641,7 @@
       stopDatum.value = a.stopDatum || (currentShiftMode === 'nacht' ? addDays(afspraakDatum.value, 1) : afspraakDatum.value);
       startTijd.value = a.startTijd || '';
       stopTijd.value = a.stopTijd || '';
+      window.refreshDuration();
 
       dry.value = a.droogGewicht ?? cfg.droogGewicht ?? 109;
       pre.value = a.preGewicht ?? '';
@@ -607,10 +666,11 @@
       const all = [state.dialyse.actief, ...(state.dialyse.regels || [])];
       overzichtCards.innerHTML = all.map((r, i) => {
         const wUf = getEffectiveWerkUf(r);
+        const dur = getRecordDuration(r);
         return `
         <div class="card" style="border-left:4px solid ${i === 0 ? 'var(--accent)' : 'var(--green)'};">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <strong>${i === 0 ? 'ACTIEF' : `Regel ${i}`} (${(r.dagNacht || 'nacht').toUpperCase()})</strong>
+            <strong>${i === 0 ? 'ACTIEF' : `Regel ${i}`} (${(r.dagNacht || 'nacht').toUpperCase()}) · Duur: ${esc(dur.text)}</strong>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button class="btn btn-sm btn-primary" onclick="editRegel(${i === 0 ? -1 : i - 1})">✏️ Bewerken</button>
               <button class="btn btn-sm" onclick="exportMedicalPdf(${i === 0 ? `'actief'` : i - 1})">📄 PDF</button>

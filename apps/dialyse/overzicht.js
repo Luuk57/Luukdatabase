@@ -1,43 +1,61 @@
 // apps/dialyse/overzicht.js
 export function renderDialyseOverzicht(container, ctx) {
   const { getDialyse, navigate, deleteRegel } = ctx;
-  const d = getDialyse();
-  const actief = d.actief || {};
+  const d = getDialyse() || {};
+  const actief = d.actief || null;
   const regels = Array.isArray(d.regels) ? d.regels : [];
 
-  const formatRow = (r, isActive, idx) => {
+  const renderCard = (r, isActive, idx) => {
+    if (!r || typeof r !== 'object') return '';
+
     const namen = Array.isArray(r.verpleegkundigen) && r.verpleegkundigen.length
       ? r.verpleegkundigen.join(', ')
       : '—';
     const afspraak = r.afspraakDatum ? `${r.afspraakDatum} ${r.afspraakTijd || ''}` : '—';
     const start = r.startDatum ? `${r.startDatum} ${r.startTijd || ''}` : '—';
-    const stop = r.stopDatum ? `${r.stopDatum} ${r.stopTijd || ''}` : '—';
+    const stop = (r.stopDatum || r.eindDatum) ? `${r.stopDatum || r.eindDatum} ${r.stopTijd || r.eindTijd || ''}` : '—';
     const ufAdv = r.ufAdvies != null ? `${Number(r.ufAdvies).toFixed(2)} L` : '—';
     const ingUf = r.ingesteldUf != null ? `${Number(r.ingesteldUf).toFixed(2)} L` : '—';
     const werkUf = r.werkelijkUf != null ? `${Number(r.werkelijkUf).toFixed(2)} L` : '—';
     const epoTxt = r.epoActief ? `Ja (${r.epoWaarde || '—'})` : 'Nee';
     const ijzerTxt = r.ijzerActief ? `Ja (${r.ijzerWaarde || '—'})` : 'Nee';
     const shuntTxt = r.shuntflowActief ? `Ja (${r.shuntflowResultaat || '—'})` : 'Nee';
-    const bpHr = `${r.bpSys && r.bpDia ? `${r.bpSys}/${r.bpDia}` : '—'} / ${r.hartslag ? `${r.hartslag} bpm` : '—'}`;
+    const bpHr = `${r.bpSys && r.bpDia ? `${r.bpSys}/${r.bpDia}` : '—'} | ${r.hartslag ? `${r.hartslag} bpm` : '—'}`;
+    const verslag = r.verslag || r.verpleging || '';
 
     return `
-      <tr>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">${isActive ? '<strong>ACTIEF</strong>' : esc(r.id || '')}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">${esc(afspraak)}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">${esc(start)}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">${esc(stop)}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">${esc(r.droogGewicht ?? '109')} / ${esc(r.preGewicht ?? '—')} / ${esc(r.postGewicht ?? '—')}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">${esc(ufAdv)} / ${esc(ingUf)} / ${esc(werkUf)}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">EPO: ${esc(epoTxt)}<br>IJzer: ${esc(ijzerTxt)}<br>Shunt: ${esc(shuntTxt)}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">${esc(bpHr)}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border);">${esc(namen)}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); min-width:200px;">${esc(r.verslag || r.verpleging || '')}</td>
-        <td style="padding:10px; border-bottom:1px solid var(--border); white-space:nowrap;">
-          ${isActive
-            ? `<button class="btn btn-sm" data-goto="dialyse:tijden">Bewerken</button>`
-            : `<button class="btn btn-red btn-sm" data-del="${idx}">✕</button>`}
-        </td>
-      </tr>
+      <div class="card" style="border-left: 4px solid ${isActive ? 'var(--accent)' : 'var(--green)'};">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+          <strong style="font-size:1.05rem;">
+            ${isActive ? 'ACTIEVE REGEL' : `Regel ${idx + 1} (${esc(r.id || '')})`}
+          </strong>
+          <div>
+            ${isActive
+              ? `<button class="btn btn-sm btn-primary" data-goto="dialyse:tijden">Bewerken</button>`
+              : `<button class="btn btn-sm btn-red" data-del="${idx}">Verwijderen</button>`}
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; font-size:0.92rem;">
+          <div><span style="color:var(--muted);">Afspraak:</span> ${esc(afspraak)}</div>
+          <div><span style="color:var(--muted);">Start:</span> ${esc(start)}</div>
+          <div><span style="color:var(--muted);">Stop:</span> ${esc(stop)}</div>
+          <div><span style="color:var(--muted);">Droog / Pre / Post:</span> ${esc(r.droogGewicht ?? '109')} / ${esc(r.preGewicht ?? '—')} / ${esc(r.postGewicht ?? '—')} kg</div>
+          <div><span style="color:var(--muted);">UF Adv / Ing / Werk:</span> ${esc(ufAdv)} / ${esc(ingUf)} / ${esc(werkUf)}</div>
+          <div><span style="color:var(--muted);">BP / HR:</span> ${esc(bpHr)}</div>
+          <div><span style="color:var(--muted);">EPO:</span> ${esc(epoTxt)}</div>
+          <div><span style="color:var(--muted);">IJzer:</span> ${esc(ijzerTxt)}</div>
+          <div><span style="color:var(--muted);">Shuntflow:</span> ${esc(shuntTxt)}</div>
+          <div><span style="color:var(--muted);">Verpleging:</span> ${esc(namen)}</div>
+        </div>
+
+        ${verslag ? `
+          <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border); font-size:0.92rem;">
+            <span style="color:var(--muted);">Verslag:</span><br />
+            ${esc(verslag).replace(/\n/g, '<br>')}
+          </div>
+        ` : ''}
+      </div>
     `;
   };
 
@@ -47,32 +65,15 @@ export function renderDialyseOverzicht(container, ctx) {
         <button class="btn" id="btnBack">⬅ Dialyse</button>
         <h2 style="margin:0;">Dialyse Overzicht</h2>
       </div>
-      <span style="color:var(--muted); font-size:0.85rem;">${regels.length} gearchiveerd</span>
+      <span style="color:var(--muted); font-size:0.9rem;">${regels.length} gearchiveerd</span>
     </div>
 
-    <div class="card" style="overflow-x:auto;">
-      <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
-        <thead>
-          <tr style="text-align:left; color:var(--muted);">
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Regel</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Afspraak</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Start</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Stop</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Dr/Pre/Post</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">UF Adv/Ing/Werk</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Toediening / Shunt</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">BP / HR</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Verpleging</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Verslag</th>
-            <th style="padding:10px; border-bottom:1px solid var(--border);">Actie</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${formatRow(actief, true, -1)}
-          ${regels.map((r, i) => formatRow(r, false, i)).join('')}
-        </tbody>
-      </table>
-    </div>
+    ${actief ? renderCard(actief, true, -1) : ''}
+
+    ${regels.length
+      ? regels.map((r, i) => renderCard(r, false, i)).join('')
+      : `<div class="card" style="color:var(--muted);">Nog geen gearchiveerde dialyseregels gevonden.</div>`
+    }
   `;
 
   document.getElementById('btnBack').addEventListener('click', () => navigate('dialyse'));

@@ -130,7 +130,7 @@
 
     .mini-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
       gap: 10px;
     }
 
@@ -146,11 +146,16 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 92px;
+      min-height: 88px;
     }
     .mini-tile:active { transform: scale(0.97); background: var(--surface-hover); }
-    .mini-tile .icon { font-size: 1.5rem; margin-bottom: 4px; }
-    .mini-tile .name { font-size: 0.95rem; font-weight: 700; }
+    .mini-tile.selected {
+      border-color: var(--accent);
+      background: rgba(47, 129, 247, 0.16);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .mini-tile .icon { font-size: 1.6rem; margin-bottom: 4px; }
+    .mini-tile .name { font-size: 0.98rem; font-weight: 700; }
     .mini-tile .ml { font-size: 0.82rem; color: var(--muted); }
 
     .del-badge {
@@ -291,28 +296,27 @@
 
       <div class="card">
         <div class="section-head">
-          <strong>Drankje-tegels</strong>
-          <small style="color:var(--muted);">Tik om direct te loggen</small>
+          <strong>1. Kies drankje</strong>
+          <small style="color:var(--muted);" id="activeDrinkLabel">Gekozen: Water</small>
         </div>
         <div class="mini-grid" id="drinkTilesGrid"></div>
 
         <div class="form-grid" style="margin-top:14px;">
           <input id="newDrinkIcon" type="text" placeholder="Icoon (bijv. ☕)" maxlength="4" />
           <input id="newDrinkName" type="text" placeholder="Drankje (bijv. Koffie)" />
-          <input id="newDrinkMl" type="number" placeholder="ml (bijv. 150)" min="1" step="1" />
           <button class="btn btn-green" style="margin-top:6px;" onclick="addDrinkTile()">+ Drankje</button>
         </div>
       </div>
 
       <div class="card">
         <div class="section-head">
-          <strong>ml-tegels</strong>
-          <small style="color:var(--muted);">Snelle hoeveelheden</small>
+          <strong>2. Kies hoeveelheid (ml)</strong>
+          <small style="color:var(--muted);">Tik om direct te loggen</small>
         </div>
         <div class="mini-grid" id="mlTilesGrid"></div>
 
         <div class="form-grid" style="margin-top:14px;">
-          <input id="newMlValue" type="number" placeholder="Hoeveelheid ml (bijv. 75)" min="1" step="1" />
+          <input id="newMlValue" type="number" placeholder="ml (bijv. 125)" min="1" step="1" />
           <input id="newMlLabel" type="text" placeholder="Label (optioneel)" />
           <button class="btn btn-primary" style="margin-top:6px;" onclick="addMlTile()">+ ml-tegel</button>
         </div>
@@ -418,7 +422,7 @@
       appId: "1:582237613252:web:a93636bac55dd5e1502d91"
     };
 
-    const STORAGE_KEY = 'wagt_os_data_v2';
+    const STORAGE_KEY = 'wagt_os_data_v3';
     const FLUID_LIMIT = 1000;
 
     function todayKey() {
@@ -431,15 +435,16 @@
 
     const defaultState = () => ({
       dayKey: todayKey(),
+      selectedDrinkId: 'd3',
       fluids: [],
       notes: [],
       ritten: [],
       drinkTiles: [
-        { id: 'd1', icon: '☕', name: 'Koffie', ml: 150 },
-        { id: 'd2', icon: '🍵', name: 'Thee', ml: 150 },
-        { id: 'd3', icon: '💧', name: 'Water', ml: 200 },
-        { id: 'd4', icon: '🧃', name: 'Ranja', ml: 200 },
-        { id: 'd5', icon: '🥣', name: 'Vla/Kwark', ml: 150 }
+        { id: 'd1', icon: '☕', name: 'Koffie' },
+        { id: 'd2', icon: '🍵', name: 'Thee' },
+        { id: 'd3', icon: '💧', name: 'Water' },
+        { id: 'd4', icon: '🧃', name: 'Ranja' },
+        { id: 'd5', icon: '🥣', name: 'Vla/Kwark' }
       ],
       mlTiles: [
         { id: 'm1', ml: 50, label: 'Klein' },
@@ -453,6 +458,9 @@
     let state = { ...defaultState(), ...(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) };
     if (!Array.isArray(state.drinkTiles) || !state.drinkTiles.length) state.drinkTiles = defaultState().drinkTiles;
     if (!Array.isArray(state.mlTiles) || !state.mlTiles.length) state.mlTiles = defaultState().mlTiles;
+    if (!state.drinkTiles.some(d => d.id === state.selectedDrinkId)) {
+      state.selectedDrinkId = state.drinkTiles[0].id;
+    }
 
     function ensureDayReset() {
       const nowKey = todayKey();
@@ -545,12 +553,14 @@
           const data = await res.json();
           if (data) {
             const base = defaultState();
+            const drinks = Array.isArray(data.drinkTiles) && data.drinkTiles.length ? data.drinkTiles : base.drinkTiles;
             state = {
               dayKey: data.dayKey || todayKey(),
+              selectedDrinkId: drinks.some(d => d.id === data.selectedDrinkId) ? data.selectedDrinkId : drinks[0].id,
               fluids: Array.isArray(data.fluids) ? data.fluids : [],
               notes: Array.isArray(data.notes) ? data.notes : [],
               ritten: Array.isArray(data.ritten) ? data.ritten : [],
-              drinkTiles: Array.isArray(data.drinkTiles) && data.drinkTiles.length ? data.drinkTiles : base.drinkTiles,
+              drinkTiles: drinks,
               mlTiles: Array.isArray(data.mlTiles) && data.mlTiles.length ? data.mlTiles : base.mlTiles
             };
             ensureDayReset();
@@ -584,21 +594,31 @@
       document.getElementById('editTilesBtn').textContent = editTilesMode ? 'Klaar' : 'Tegels bewerken';
     };
 
+    window.selectDrinkTile = function (id) {
+      if (editTilesMode) return;
+      state.selectedDrinkId = id;
+      saveState();
+    };
+
     window.addDrinkTile = function () {
       const icon = (document.getElementById('newDrinkIcon').value.trim() || '🥤');
       const name = document.getElementById('newDrinkName').value.trim();
-      const ml = parseInt(document.getElementById('newDrinkMl').value, 10);
-      if (!name || !Number.isFinite(ml) || ml <= 0) return;
-      state.drinkTiles.push({ id: 'd_' + Date.now(), icon, name, ml });
+      if (!name) return;
+      const newId = 'd_' + Date.now();
+      state.drinkTiles.push({ id: newId, icon, name });
+      state.selectedDrinkId = newId;
       document.getElementById('newDrinkIcon').value = '';
       document.getElementById('newDrinkName').value = '';
-      document.getElementById('newDrinkMl').value = '';
       saveState();
     };
 
     window.deleteDrinkTile = function (event, id) {
       event.stopPropagation();
+      if (state.drinkTiles.length <= 1) return;
       state.drinkTiles = state.drinkTiles.filter(t => t.id !== id);
+      if (!state.drinkTiles.some(t => t.id === state.selectedDrinkId)) {
+        state.selectedDrinkId = state.drinkTiles[0].id;
+      }
       saveState();
     };
 
@@ -614,14 +634,21 @@
 
     window.deleteMlTile = function (event, id) {
       event.stopPropagation();
+      if (state.mlTiles.length <= 1) return;
       state.mlTiles = state.mlTiles.filter(t => t.id !== id);
       saveState();
     };
 
-    window.addFluid = function (ml, label) {
+    window.logMlForSelectedDrink = function (ml, mlLabel) {
       if (editTilesMode) return;
+      const drink = state.drinkTiles.find(d => d.id === state.selectedDrinkId) || state.drinkTiles[0];
       const time = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-      state.fluids.unshift({ ml, label, time });
+      state.fluids.unshift({
+        ml: Number(ml),
+        drink: drink ? `${drink.icon} ${drink.name}` : 'Vocht',
+        label: mlLabel || '',
+        time
+      });
       saveState();
     };
 
@@ -668,6 +695,11 @@
       ensureDayReset();
       document.getElementById('vochtDayLabel').textContent = state.dayKey;
 
+      const selectedDrink = state.drinkTiles.find(d => d.id === state.selectedDrinkId) || state.drinkTiles[0];
+      document.getElementById('activeDrinkLabel').textContent = selectedDrink
+        ? `Gekozen: ${selectedDrink.icon} ${selectedDrink.name}`
+        : 'Geen drankje gekozen';
+
       const total = state.fluids.reduce((sum, item) => sum + Number(item.ml || 0), 0);
       document.getElementById('vochtTotal').textContent = `${total} / ${FLUID_LIMIT} ml`;
       document.getElementById('tileVochtSub').textContent = `${total} / ${FLUID_LIMIT} ml`;
@@ -677,16 +709,15 @@
       bar.style.background = pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--orange)' : 'var(--green)';
 
       document.getElementById('drinkTilesGrid').innerHTML = state.drinkTiles.map(t => `
-        <div class="mini-tile" onclick="addFluid(${Number(t.ml)}, ${JSON.stringify(t.name)})">
+        <div class="mini-tile ${selectedDrink && t.id === selectedDrink.id ? 'selected' : ''}" onclick="selectDrinkTile('${t.id}')">
           <button class="del-badge" title="Verwijderen" onclick="deleteDrinkTile(event, '${t.id}')">✕</button>
           <div class="icon">${escapeHtml(t.icon)}</div>
           <div class="name">${escapeHtml(t.name)}</div>
-          <div class="ml">${Number(t.ml)} ml</div>
         </div>
       `).join('');
 
       document.getElementById('mlTilesGrid').innerHTML = state.mlTiles.map(t => `
-        <div class="mini-tile" onclick="addFluid(${Number(t.ml)}, ${JSON.stringify(t.label)})">
+        <div class="mini-tile" onclick="logMlForSelectedDrink(${Number(t.ml)}, ${JSON.stringify(t.label)})">
           <button class="del-badge" title="Verwijderen" onclick="deleteMlTile(event, '${t.id}')">✕</button>
           <div class="name">+${Number(t.ml)} ml</div>
           <div class="ml">${escapeHtml(t.label)}</div>
@@ -694,7 +725,11 @@
       `).join('');
 
       document.getElementById('vochtList').innerHTML = state.fluids.length
-        ? state.fluids.map(i => `<div class="list-item"><span>${escapeHtml(i.time)} – ${escapeHtml(i.label)}</span><strong>+${Number(i.ml)} ml</strong></div>`).join('')
+        ? state.fluids.map(i => {
+            const drank = i.drink || i.label || 'Vocht';
+            const extra = i.drink && i.label ? ` (${i.label})` : '';
+            return `<div class="list-item"><span>${escapeHtml(i.time)} – ${escapeHtml(drank + extra)}</span><strong>+${Number(i.ml)} ml</strong></div>`;
+          }).join('')
         : '<div style="color:var(--muted);">Nog niets gelogd.</div>';
 
       document.getElementById('tileNotesSub').textContent = `${state.notes.length} items`;

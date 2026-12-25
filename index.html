@@ -159,6 +159,10 @@
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
     import { createStore } from './store.js';
     import { renderDialyseHub } from './apps/dialyse/hub.js';
+    import { renderTijden } from './apps/dialyse/tijden.js';
+    import { renderGewicht } from './apps/dialyse/gewicht.js';
+    import { renderToediening } from './apps/dialyse/toediening.js';
+    import { renderVerpleging } from './apps/dialyse/verpleging.js';
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -193,6 +197,34 @@
     function navigate(nextRoute) {
       route = nextRoute;
       render();
+    }
+
+    function makeDialyseCtx() {
+      const getDialyse = () => store.getState().dialyse || { actief: null, regels: [] };
+      const newSession = () => ({
+        id: new Date().toISOString().slice(0, 10) + '_' + Math.random().toString(36).slice(2, 6),
+        startDatum: new Date().toISOString().slice(0, 10),
+        eindDatum: new Date().toISOString().slice(0, 10),
+        droogGewicht: 109
+      });
+
+      return {
+        navigate,
+        getActive: () => {
+          const d = getDialyse();
+          return d.actief || newSession();
+        },
+        updateActive: (patch) => {
+          const d = getDialyse();
+          const actief = { ...(d.actief || newSession()), ...patch };
+          store.setSection('dialyse', { ...d, actief }, currentUser?.uid);
+        },
+        archiveActiveAndStartNew: () => {
+          const d = getDialyse();
+          const klaar = d.actief ? [{ ...d.actief, afgerondOp: new Date().toISOString() }, ...(d.regels || [])] : (d.regels || []);
+          store.setSection('dialyse', { actief: newSession(), regels: klaar }, currentUser?.uid);
+        }
+      };
     }
 
     function renderHome(mount, state) {
@@ -235,7 +267,7 @@
       });
     }
 
-    function renderLogin(mount, state) {
+    function renderLogin(mount) {
       mount.innerHTML = `
         <div class="back-bar">
           <div class="back-left">
@@ -282,7 +314,7 @@
       const state = store.getState();
 
       if (route === 'home') return renderHome(mount, state);
-      if (route === 'login') return renderLogin(mount, state);
+      if (route === 'login') return renderLogin(mount);
 
       if (route === 'dialyse') {
         return renderDialyseHub(mount, navigate, state);
@@ -290,17 +322,11 @@
 
       if (route.startsWith('dialyse:')) {
         const sub = route.split(':')[1];
-        mount.innerHTML = `
-          <div class="back-bar">
-            <div class="back-left">
-              <button class="btn" id="backDialyse">⬅ Dialyse</button>
-              <h2 style="margin:0;">Dialyse – ${sub}</h2>
-            </div>
-          </div>
-          <div class="card">Module <code>apps/dialyse/${sub}.js</code> wordt hierna gekoppeld.</div>
-        `;
-        document.getElementById('backDialyse').addEventListener('click', () => navigate('dialyse'));
-        return;
+        const ctx = makeDialyseCtx();
+        if (sub === 'tijden') return renderTijden(mount, ctx);
+        if (sub === 'gewicht') return renderGewicht(mount, ctx);
+        if (sub === 'toediening') return renderToediening(mount, ctx);
+        if (sub === 'verpleging') return renderVerpleging(mount, ctx);
       }
 
       mount.innerHTML = `

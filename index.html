@@ -60,7 +60,7 @@
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
       gap: 14px;
     }
 
@@ -76,16 +76,13 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 135px;
+      min-height: 138px;
     }
 
     .tile:active { transform: scale(0.96); background: var(--surface-hover); }
     .tile-icon { font-size: 2.3rem; margin-bottom: 10px; }
-    .tile-title { font-size: 1.05rem; font-weight: 600; }
-    .tile-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
-
-    .app-view { display: none; }
-    .app-view.active { display: block; }
+    .tile-title { font-size: 1.08rem; font-weight: 700; }
+    .tile-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
 
     .btn {
       background: var(--surface-hover);
@@ -120,72 +117,7 @@
       margin-bottom: 14px;
     }
 
-    .section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-
-    .mini-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-      gap: 10px;
-    }
-
-    .mini-tile {
-      position: relative;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 10px;
-      text-align: center;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 88px;
-    }
-    .mini-tile:active { transform: scale(0.97); background: var(--surface-hover); }
-    .mini-tile.selected {
-      border-color: var(--accent);
-      background: rgba(47, 129, 247, 0.16);
-      box-shadow: 0 0 0 1px var(--accent);
-    }
-    .mini-tile .icon { font-size: 1.6rem; margin-bottom: 4px; }
-    .mini-tile .name { font-size: 0.98rem; font-weight: 700; }
-    .mini-tile .ml { font-size: 0.82rem; color: var(--muted); }
-
-    .del-badge {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 24px;
-      height: 24px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--red);
-      color: #fff;
-      font-size: 0.8rem;
-      font-weight: 700;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-    body.edit-tiles .del-badge { display: flex; }
-    body.edit-tiles .mini-tile { border-style: dashed; border-color: var(--orange); }
-
     .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 10px;
-      margin-top: 8px;
-    }
-
     input, textarea, select {
       width: 100%;
       background: var(--bg);
@@ -196,32 +128,6 @@
       font-size: 1rem;
       margin-top: 6px;
     }
-
-    .progress-wrap {
-      background: var(--bg);
-      border-radius: 10px;
-      height: 22px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      margin-top: 10px;
-    }
-    .progress-bar {
-      height: 100%;
-      width: 0%;
-      background: var(--green);
-      transition: width 0.25s, background 0.25s;
-    }
-
-    .list-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.95rem;
-      gap: 10px;
-    }
-    .list-item:last-child { border-bottom: none; }
 
     .msg { font-size: 0.9rem; color: var(--muted); margin-top: 10px; min-height: 1.2em; }
 
@@ -244,169 +150,15 @@
     </div>
   </header>
 
-  <main>
-    <!-- STARTSCHERM: APP LAUNCHER -->
-    <section id="homeView" class="app-view active">
-      <div class="grid">
-        <div class="tile" onclick="openApp('vochtApp')">
-          <div class="tile-icon">💧</div>
-          <div class="tile-title">Vocht</div>
-          <div class="tile-sub" id="tileVochtSub">0 / 1000 ml</div>
-        </div>
-
-        <div class="tile" onclick="openApp('notesApp')">
-          <div class="tile-icon">📝</div>
-          <div class="tile-title">Notities</div>
-          <div class="tile-sub" id="tileNotesSub">0 items</div>
-        </div>
-
-        <div class="tile" onclick="openApp('rittenApp')">
-          <div class="tile-icon">🚗</div>
-          <div class="tile-title">Ritten</div>
-          <div class="tile-sub" id="tileRittenSub">0 ritten</div>
-        </div>
-
-        <div class="tile" onclick="openApp('settingsApp')">
-          <div class="tile-icon">🔐</div>
-          <div class="tile-title">Login &amp; DB</div>
-          <div class="tile-sub" id="tileAuthSub">Inloggen vereist</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- APP 1: VOCHT MONITOR -->
-    <section id="vochtApp" class="app-view">
-      <div class="back-bar">
-        <div class="back-left">
-          <button class="btn" onclick="openApp('homeView')">⬅ Terug</button>
-          <h2 style="margin:0;">Vocht Monitor</h2>
-        </div>
-        <button class="btn btn-sm" id="editTilesBtn" onclick="toggleEditTiles()">Tegels bewerken</button>
-      </div>
-
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; font-size:1.25rem; font-weight:700;">
-          <span>Vandaag (<span id="vochtDayLabel"></span>)</span>
-          <span id="vochtTotal">0 / 1000 ml</span>
-        </div>
-        <div class="progress-wrap">
-          <div class="progress-bar" id="vochtBar"></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <strong>1. Kies drankje</strong>
-          <small style="color:var(--muted);" id="activeDrinkLabel">Gekozen: Water</small>
-        </div>
-        <div class="mini-grid" id="drinkTilesGrid"></div>
-
-        <div class="form-grid" style="margin-top:14px;">
-          <input id="newDrinkIcon" type="text" placeholder="Icoon (bijv. ☕)" maxlength="4" />
-          <input id="newDrinkName" type="text" placeholder="Drankje (bijv. Koffie)" />
-          <button class="btn btn-green" style="margin-top:6px;" onclick="addDrinkTile()">+ Drankje</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <strong>2. Kies hoeveelheid (ml)</strong>
-          <small style="color:var(--muted);">Tik om direct te loggen</small>
-        </div>
-        <div class="mini-grid" id="mlTilesGrid"></div>
-
-        <div class="form-grid" style="margin-top:14px;">
-          <input id="newMlValue" type="number" placeholder="ml (bijv. 125)" min="1" step="1" />
-          <input id="newMlLabel" type="text" placeholder="Label (optioneel)" />
-          <button class="btn btn-primary" style="margin-top:6px;" onclick="addMlTile()">+ ml-tegel</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <strong>Vandaag gelogd</strong>
-          <button class="btn btn-red btn-sm" onclick="resetFluid()">Reset dag</button>
-        </div>
-        <div id="vochtList"></div>
-      </div>
-    </section>
-
-    <!-- APP 2: NOTITIES -->
-    <section id="notesApp" class="app-view">
-      <div class="back-bar">
-        <div class="back-left">
-          <button class="btn" onclick="openApp('homeView')">⬅ Terug</button>
-          <h2 style="margin:0;">Snelle Notities</h2>
-        </div>
-      </div>
-      <div class="card">
-        <textarea id="noteInput" rows="3" placeholder="Typ een notitie..."></textarea>
-        <div class="row">
-          <button class="btn btn-green" onclick="saveNote()">Opslaan</button>
-        </div>
-      </div>
-      <div class="card" id="notesList"></div>
-    </section>
-
-    <!-- APP 3: RITTEN -->
-    <section id="rittenApp" class="app-view">
-      <div class="back-bar">
-        <div class="back-left">
-          <button class="btn" onclick="openApp('homeView')">⬅ Terug</button>
-          <h2 style="margin:0;">Ritten Logger</h2>
-        </div>
-      </div>
-      <div class="card">
-        <select id="ritType">
-          <option value="Prive">Prive</option>
-          <option value="Comtax">Comtax</option>
-          <option value="Bluecab">Bluecab</option>
-        </select>
-        <input id="ritNote" type="text" placeholder="Opmerking (bijv. heen/terug of bestuurder)" />
-        <div class="row">
-          <button class="btn btn-green" onclick="logRit()">Nu registreren</button>
-        </div>
-      </div>
-      <div class="card" id="rittenList"></div>
-    </section>
-
-    <!-- APP 4: LOGIN & FIREBASE -->
-    <section id="settingsApp" class="app-view">
-      <div class="back-bar">
-        <div class="back-left">
-          <button class="btn" onclick="openApp('homeView')">⬅ Terug</button>
-          <h2 style="margin:0;">Login &amp; Firebase</h2>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;">Inloggen (E-mail / Wachtwoord)</h3>
-        <input id="loginEmail" type="email" placeholder="E-mailadres" autocomplete="username" />
-        <input id="loginPassword" type="password" placeholder="Wachtwoord" autocomplete="current-password" />
-        <div class="row">
-          <button class="btn btn-green" onclick="signInEmail()">Inloggen</button>
-          <button class="btn btn-red" onclick="signOutUser()">Uitloggen</button>
-          <button class="btn" onclick="syncAll()">Nu ophalen</button>
-        </div>
-        <div class="msg" id="authMsg"></div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;">Actief project</h3>
-        <div style="color:var(--muted); font-size:0.92rem;">
-          Project: <strong>luukprof</strong><br />
-          Regio DB: <code>europe-west1</code><br />
-          Pad: <code>/users/&lt;uid&gt;/wagt_os</code>
-        </div>
-      </div>
-    </section>
-  </main>
+  <main id="mount"></main>
 
   <footer id="clock">Laden...</footer>
 
   <script type="module">
     import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+    import { createStore } from './store.js';
+    import { renderDialyseHub } from './apps/dialyse/hub.js';
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -422,61 +174,15 @@
       appId: "1:582237613252:web:a93636bac55dd5e1502d91"
     };
 
-    const STORAGE_KEY = 'wagt_os_data_v3';
-    const FLUID_LIMIT = 1000;
-
-    function todayKey() {
-      const d = new Date();
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    }
-
-    const defaultState = () => ({
-      dayKey: todayKey(),
-      selectedDrinkId: 'd3',
-      fluids: [],
-      notes: [],
-      ritten: [],
-      drinkTiles: [
-        { id: 'd1', icon: '☕', name: 'Koffie' },
-        { id: 'd2', icon: '🍵', name: 'Thee' },
-        { id: 'd3', icon: '💧', name: 'Water' },
-        { id: 'd4', icon: '🧃', name: 'Ranja' },
-        { id: 'd5', icon: '🥣', name: 'Vla/Kwark' }
-      ],
-      mlTiles: [
-        { id: 'm1', ml: 50, label: 'Klein' },
-        { id: 'm2', ml: 100, label: 'Slok' },
-        { id: 'm3', ml: 150, label: 'Kop' },
-        { id: 'm4', ml: 200, label: 'Glas' },
-        { id: 'm5', ml: 250, label: 'Beker' }
-      ]
-    });
-
-    let state = { ...defaultState(), ...(JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}) };
-    if (!Array.isArray(state.drinkTiles) || !state.drinkTiles.length) state.drinkTiles = defaultState().drinkTiles;
-    if (!Array.isArray(state.mlTiles) || !state.mlTiles.length) state.mlTiles = defaultState().mlTiles;
-    if (!state.drinkTiles.some(d => d.id === state.selectedDrinkId)) {
-      state.selectedDrinkId = state.drinkTiles[0].id;
-    }
-
-    function ensureDayReset() {
-      const nowKey = todayKey();
-      if (state.dayKey && state.dayKey !== nowKey) {
-        state.fluids = [];
-        state.dayKey = nowKey;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } else if (!state.dayKey) {
-        state.dayKey = nowKey;
-      }
-    }
-
-    const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-    const auth = getAuth(firebaseApp);
+    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     let currentUser = null;
-    let editTilesMode = false;
+    let route = 'home';
+
+    const store = createStore(firebaseConfig.databaseURL, async () => {
+      if (!currentUser) return '';
+      return currentUser.getIdToken();
+    });
 
     function setStatus(mode, text) {
       const dot = document.getElementById('dbDot');
@@ -484,274 +190,156 @@
       document.getElementById('dbStatus').textContent = text;
     }
 
+    function navigate(nextRoute) {
+      route = nextRoute;
+      render();
+    }
+
+    function renderHome(mount, state) {
+      const vochtTotal = (state.vocht?.fluids || []).reduce((s, x) => s + Number(x.ml || 0), 0);
+      const rittenCount = (state.vervoer?.ritten || []).length;
+      const archiefCount = (state.archief?.items || []).length;
+
+      mount.innerHTML = `
+        <div class="grid">
+          <div class="tile" data-nav="vocht">
+            <div class="tile-icon">💧</div>
+            <div class="tile-title">Vocht</div>
+            <div class="tile-sub">${vochtTotal} / 1000 ml</div>
+          </div>
+          <div class="tile" data-nav="vervoer">
+            <div class="tile-icon">🚗</div>
+            <div class="tile-title">Vervoer</div>
+            <div class="tile-sub">${rittenCount} ritten</div>
+          </div>
+          <div class="tile" data-nav="dialyse">
+            <div class="tile-icon">🩺</div>
+            <div class="tile-title">Dialyse</div>
+            <div class="tile-sub">4 sub-apps</div>
+          </div>
+          <div class="tile" data-nav="archief">
+            <div class="tile-icon">📁</div>
+            <div class="tile-title">Digitaal archief</div>
+            <div class="tile-sub">${archiefCount} items</div>
+          </div>
+          <div class="tile" data-nav="login">
+            <div class="tile-icon">🔐</div>
+            <div class="tile-title">Login &amp; DB</div>
+            <div class="tile-sub">${currentUser ? currentUser.email : 'Inloggen vereist'}</div>
+          </div>
+        </div>
+      `;
+
+      mount.querySelectorAll('[data-nav]').forEach((el) => {
+        el.addEventListener('click', () => navigate(el.dataset.nav));
+      });
+    }
+
+    function renderLogin(mount, state) {
+      mount.innerHTML = `
+        <div class="back-bar">
+          <div class="back-left">
+            <button class="btn" id="backHome">⬅ Terug</button>
+            <h2 style="margin:0;">Login &amp; Firebase</h2>
+          </div>
+        </div>
+        <div class="card">
+          <input id="email" type="email" placeholder="E-mailadres" autocomplete="username" />
+          <input id="pass" type="password" placeholder="Wachtwoord" autocomplete="current-password" />
+          <div class="row">
+            <button class="btn btn-green" id="btnLogin">Inloggen</button>
+            <button class="btn btn-red" id="btnLogout">Uitloggen</button>
+            <button class="btn" id="btnPull">Nu ophalen</button>
+          </div>
+          <div class="msg" id="authMsg">${currentUser ? `Actieve UID: ${currentUser.uid}` : 'Niet ingelogd.'}</div>
+        </div>
+      `;
+
+      document.getElementById('backHome').addEventListener('click', () => navigate('home'));
+      document.getElementById('btnLogin').addEventListener('click', async () => {
+        const email = document.getElementById('email').value.trim();
+        const pass = document.getElementById('pass').value;
+        try {
+          await signInWithEmailAndPassword(auth, email, pass);
+        } catch (e) {
+          document.getElementById('authMsg').textContent = `Inlogfout: ${e.message}`;
+        }
+      });
+      document.getElementById('btnLogout').addEventListener('click', () => signOut(auth));
+      document.getElementById('btnPull').addEventListener('click', async () => {
+        if (!currentUser) return;
+        try {
+          await store.pull(currentUser.uid);
+          setStatus('', `Gesynchroniseerd (${currentUser.email})`);
+        } catch {
+          setStatus('locked', 'Toegang geweigerd');
+        }
+      });
+    }
+
+    async function render() {
+      const mount = document.getElementById('mount');
+      const state = store.getState();
+
+      if (route === 'home') return renderHome(mount, state);
+      if (route === 'login') return renderLogin(mount, state);
+
+      if (route === 'dialyse') {
+        return renderDialyseHub(mount, navigate, state);
+      }
+
+      if (route.startsWith('dialyse:')) {
+        const sub = route.split(':')[1];
+        mount.innerHTML = `
+          <div class="back-bar">
+            <div class="back-left">
+              <button class="btn" id="backDialyse">⬅ Dialyse</button>
+              <h2 style="margin:0;">Dialyse – ${sub}</h2>
+            </div>
+          </div>
+          <div class="card">Module <code>apps/dialyse/${sub}.js</code> wordt hierna gekoppeld.</div>
+        `;
+        document.getElementById('backDialyse').addEventListener('click', () => navigate('dialyse'));
+        return;
+      }
+
+      mount.innerHTML = `
+        <div class="back-bar">
+          <div class="back-left">
+            <button class="btn" id="backHome">⬅ Terug</button>
+            <h2 style="margin:0;">${route}</h2>
+          </div>
+        </div>
+        <div class="card">Module <code>apps/${route}.js</code> wordt hierna gekoppeld.</div>
+      `;
+      document.getElementById('backHome').addEventListener('click', () => navigate('home'));
+    }
+
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       if (user) {
         setStatus('', `Ingelogd: ${user.email}`);
-        document.getElementById('tileAuthSub').textContent = user.email;
-        document.getElementById('authMsg').textContent = `Actieve UID: ${user.uid}`;
-        await syncAll();
-      } else {
-        setStatus('locked', 'Niet ingelogd');
-        document.getElementById('tileAuthSub').textContent = 'Inloggen vereist';
-        document.getElementById('authMsg').textContent = 'Log in om met Firebase te synchroniseren.';
-      }
-    });
-
-    async function getDbUrlWithToken() {
-      if (!currentUser) return '';
-      const token = await currentUser.getIdToken();
-      const base = firebaseConfig.databaseURL.replace(/\/$/, '');
-      return `${base}/users/${currentUser.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
-    }
-
-    window.signInEmail = async function () {
-      const email = document.getElementById('loginEmail').value.trim();
-      const pass = document.getElementById('loginPassword').value;
-      if (!email || !pass) {
-        document.getElementById('authMsg').textContent = 'Vul zowel e-mailadres als wachtwoord in.';
-        return;
-      }
-      try {
-        await signInWithEmailAndPassword(auth, email, pass);
-        document.getElementById('authMsg').textContent = 'Ingelogd.';
-      } catch (e) {
-        document.getElementById('authMsg').textContent = `Inlogfout: ${e.message}`;
-      }
-    };
-
-    window.signOutUser = async function () {
-      await signOut(auth);
-      document.getElementById('authMsg').textContent = 'Uitgelogd.';
-    };
-
-    async function pushToFirebase() {
-      const endpoint = await getDbUrlWithToken();
-      if (!endpoint) return;
-      try {
-        const res = await fetch(endpoint, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state)
-        });
-        if (res.ok) setStatus('', `Gesynchroniseerd (${currentUser.email})`);
-        else setStatus('locked', 'Toegang geweigerd (check Rules/UID)');
-      } catch (e) {
-        setStatus('offline', 'Offline (lokaal opgeslagen)');
-      }
-    }
-
-    window.syncAll = async function () {
-      const endpoint = await getDbUrlWithToken();
-      if (!endpoint) {
-        document.getElementById('authMsg').textContent = 'Log eerst in om data op te halen.';
-        return;
-      }
-      try {
-        const res = await fetch(endpoint);
-        if (res.ok) {
-          const data = await res.json();
-          if (data) {
-            const base = defaultState();
-            const drinks = Array.isArray(data.drinkTiles) && data.drinkTiles.length ? data.drinkTiles : base.drinkTiles;
-            state = {
-              dayKey: data.dayKey || todayKey(),
-              selectedDrinkId: drinks.some(d => d.id === data.selectedDrinkId) ? data.selectedDrinkId : drinks[0].id,
-              fluids: Array.isArray(data.fluids) ? data.fluids : [],
-              notes: Array.isArray(data.notes) ? data.notes : [],
-              ritten: Array.isArray(data.ritten) ? data.ritten : [],
-              drinkTiles: drinks,
-              mlTiles: Array.isArray(data.mlTiles) && data.mlTiles.length ? data.mlTiles : base.mlTiles
-            };
-            ensureDayReset();
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-            renderAll();
-          }
-          setStatus('', `Gesynchroniseerd (${currentUser.email})`);
-        } else {
+        try {
+          await store.pull(user.uid);
+        } catch {
           setStatus('locked', 'Toegang geweigerd (check Rules/UID)');
         }
-      } catch (e) {
-        setStatus('offline', 'Offline');
+      } else {
+        setStatus('locked', 'Niet ingelogd');
       }
-    };
+      render();
+    });
 
-    function saveState() {
-      ensureDayReset();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderAll();
-      pushToFirebase();
-    }
-
-    window.openApp = function (id) {
-      document.querySelectorAll('.app-view').forEach(el => el.classList.remove('active'));
-      document.getElementById(id).classList.add('active');
-    };
-
-    window.toggleEditTiles = function () {
-      editTilesMode = !editTilesMode;
-      document.body.classList.toggle('edit-tiles', editTilesMode);
-      document.getElementById('editTilesBtn').textContent = editTilesMode ? 'Klaar' : 'Tegels bewerken';
-    };
-
-    window.selectDrinkTile = function (id) {
-      if (editTilesMode) return;
-      state.selectedDrinkId = id;
-      saveState();
-    };
-
-    window.addDrinkTile = function () {
-      const icon = (document.getElementById('newDrinkIcon').value.trim() || '🥤');
-      const name = document.getElementById('newDrinkName').value.trim();
-      if (!name) return;
-      const newId = 'd_' + Date.now();
-      state.drinkTiles.push({ id: newId, icon, name });
-      state.selectedDrinkId = newId;
-      document.getElementById('newDrinkIcon').value = '';
-      document.getElementById('newDrinkName').value = '';
-      saveState();
-    };
-
-    window.deleteDrinkTile = function (event, id) {
-      event.stopPropagation();
-      if (state.drinkTiles.length <= 1) return;
-      state.drinkTiles = state.drinkTiles.filter(t => t.id !== id);
-      if (!state.drinkTiles.some(t => t.id === state.selectedDrinkId)) {
-        state.selectedDrinkId = state.drinkTiles[0].id;
-      }
-      saveState();
-    };
-
-    window.addMlTile = function () {
-      const ml = parseInt(document.getElementById('newMlValue').value, 10);
-      const label = (document.getElementById('newMlLabel').value.trim() || `+${ml} ml`);
-      if (!Number.isFinite(ml) || ml <= 0) return;
-      state.mlTiles.push({ id: 'm_' + Date.now(), ml, label });
-      document.getElementById('newMlValue').value = '';
-      document.getElementById('newMlLabel').value = '';
-      saveState();
-    };
-
-    window.deleteMlTile = function (event, id) {
-      event.stopPropagation();
-      if (state.mlTiles.length <= 1) return;
-      state.mlTiles = state.mlTiles.filter(t => t.id !== id);
-      saveState();
-    };
-
-    window.logMlForSelectedDrink = function (ml, mlLabel) {
-      if (editTilesMode) return;
-      const drink = state.drinkTiles.find(d => d.id === state.selectedDrinkId) || state.drinkTiles[0];
-      const time = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-      state.fluids.unshift({
-        ml: Number(ml),
-        drink: drink ? `${drink.icon} ${drink.name}` : 'Vocht',
-        label: mlLabel || '',
-        time
-      });
-      saveState();
-    };
-
-    window.resetFluid = function () {
-      if (!confirm('Alle inname van vandaag wissen?')) return;
-      state.fluids = [];
-      state.dayKey = todayKey();
-      saveState();
-    };
-
-    window.saveNote = function () {
-      const input = document.getElementById('noteInput');
-      const text = input.value.trim();
-      if (!text) return;
-      const time = new Date().toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
-      state.notes.unshift({ text, time });
-      input.value = '';
-      saveState();
-    };
-
-    window.deleteNote = function (idx) {
-      state.notes.splice(idx, 1);
-      saveState();
-    };
-
-    window.logRit = function () {
-      const type = document.getElementById('ritType').value;
-      const note = document.getElementById('ritNote').value.trim();
-      const time = new Date().toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
-      state.ritten.unshift({ type, note, time });
-      document.getElementById('ritNote').value = '';
-      saveState();
-    };
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function renderAll() {
-      ensureDayReset();
-      document.getElementById('vochtDayLabel').textContent = state.dayKey;
-
-      const selectedDrink = state.drinkTiles.find(d => d.id === state.selectedDrinkId) || state.drinkTiles[0];
-      document.getElementById('activeDrinkLabel').textContent = selectedDrink
-        ? `Gekozen: ${selectedDrink.icon} ${selectedDrink.name}`
-        : 'Geen drankje gekozen';
-
-      const total = state.fluids.reduce((sum, item) => sum + Number(item.ml || 0), 0);
-      document.getElementById('vochtTotal').textContent = `${total} / ${FLUID_LIMIT} ml`;
-      document.getElementById('tileVochtSub').textContent = `${total} / ${FLUID_LIMIT} ml`;
-      const pct = Math.min(100, Math.round((total / FLUID_LIMIT) * 100));
-      const bar = document.getElementById('vochtBar');
-      bar.style.width = pct + '%';
-      bar.style.background = pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--orange)' : 'var(--green)';
-
-      document.getElementById('drinkTilesGrid').innerHTML = state.drinkTiles.map(t => `
-        <div class="mini-tile ${selectedDrink && t.id === selectedDrink.id ? 'selected' : ''}" onclick="selectDrinkTile('${t.id}')">
-          <button class="del-badge" title="Verwijderen" onclick="deleteDrinkTile(event, '${t.id}')">✕</button>
-          <div class="icon">${escapeHtml(t.icon)}</div>
-          <div class="name">${escapeHtml(t.name)}</div>
-        </div>
-      `).join('');
-
-      document.getElementById('mlTilesGrid').innerHTML = state.mlTiles.map(t => `
-        <div class="mini-tile" onclick="logMlForSelectedDrink(${Number(t.ml)}, ${JSON.stringify(t.label)})">
-          <button class="del-badge" title="Verwijderen" onclick="deleteMlTile(event, '${t.id}')">✕</button>
-          <div class="name">+${Number(t.ml)} ml</div>
-          <div class="ml">${escapeHtml(t.label)}</div>
-        </div>
-      `).join('');
-
-      document.getElementById('vochtList').innerHTML = state.fluids.length
-        ? state.fluids.map(i => {
-            const drank = i.drink || i.label || 'Vocht';
-            const extra = i.drink && i.label ? ` (${i.label})` : '';
-            return `<div class="list-item"><span>${escapeHtml(i.time)} – ${escapeHtml(drank + extra)}</span><strong>+${Number(i.ml)} ml</strong></div>`;
-          }).join('')
-        : '<div style="color:var(--muted);">Nog niets gelogd.</div>';
-
-      document.getElementById('tileNotesSub').textContent = `${state.notes.length} items`;
-      document.getElementById('notesList').innerHTML = state.notes.length
-        ? state.notes.map((n, i) => `<div class="list-item"><div><div>${escapeHtml(n.text)}</div><small style="color:var(--muted);">${escapeHtml(n.time)}</small></div><button class="btn btn-sm" onclick="deleteNote(${i})">✕</button></div>`).join('')
-        : '<div style="color:var(--muted);">Geen notities.</div>';
-
-      document.getElementById('tileRittenSub').textContent = `${state.ritten.length} ritten`;
-      document.getElementById('rittenList').innerHTML = state.ritten.length
-        ? state.ritten.map(r => `<div class="list-item"><div><strong>${escapeHtml(r.type)}</strong> ${r.note ? '– ' + escapeHtml(r.note) : ''}<br><small style="color:var(--muted);">${escapeHtml(r.time)}</small></div></div>`).join('')
-        : '<div style="color:var(--muted);">Nog geen ritten gelogd.</div>';
-    }
+    store.subscribe(() => render());
 
     function updateClock() {
       document.getElementById('clock').textContent = new Date().toLocaleString('nl-NL', {
         weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'
       });
     }
-
     setInterval(updateClock, 10000);
     updateClock();
-    renderAll();
+    render();
   </script>
 </body>
 </html>

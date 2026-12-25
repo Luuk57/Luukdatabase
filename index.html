@@ -48,6 +48,7 @@
     .status { font-size: 0.85rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
     .dot.offline { background: var(--orange); }
+    .dot.locked { background: var(--red); }
 
     main {
       flex: 1;
@@ -57,7 +58,6 @@
       margin: 0 auto;
     }
 
-    /* Tegel-overzicht (App Launcher) */
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -84,7 +84,6 @@
     .tile-title { font-size: 1.05rem; font-weight: 600; }
     .tile-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
 
-    /* Sub-App weergave */
     .app-view { display: none; }
     .app-view.active { display: block; }
 
@@ -154,6 +153,8 @@
     }
     .list-item:last-child { border-bottom: none; }
 
+    .msg { font-size: 0.9rem; color: var(--muted); margin-top: 10px; min-height: 1.2em; }
+
     footer {
       text-align: center;
       padding: 12px;
@@ -168,8 +169,8 @@
   <header>
     <div class="brand">L. Wagt OS</div>
     <div class="status">
-      <span class="dot offline" id="dbDot"></span>
-      <span id="dbStatus">Lokaal (geen Firebase)</span>
+      <span class="dot locked" id="dbDot"></span>
+      <span id="dbStatus">Niet ingelogd</span>
     </div>
   </header>
 
@@ -192,13 +193,13 @@
         <div class="tile" onclick="openApp('rittenApp')">
           <div class="tile-icon">🚗</div>
           <div class="tile-title">Ritten</div>
-          <div class="tile-sub">Logboek &amp; Tijd</div>
+          <div class="tile-sub" id="tileRittenSub">0 ritten</div>
         </div>
 
         <div class="tile" onclick="openApp('settingsApp')">
-          <div class="tile-icon">⚙️</div>
-          <div class="tile-title">Instellingen</div>
-          <div class="tile-sub">Firebase &amp; Reset</div>
+          <div class="tile-icon">🔐</div>
+          <div class="tile-title">Login &amp; DB</div>
+          <div class="tile-sub" id="tileAuthSub">Inloggen vereist</div>
         </div>
       </div>
     </section>
@@ -256,11 +257,11 @@
       </div>
       <div class="card">
         <select id="ritType">
-          <option value="Prive">Privé</option>
+          <option value="Prive">Prive</option>
           <option value="Comtax">Comtax</option>
           <option value="Bluecab">Bluecab</option>
         </select>
-        <input id="ritNote" type="text" placeholder="Opmerking (bijv. heen/terug)" />
+        <input id="ritNote" type="text" placeholder="Opmerking (bijv. heen/terug of bestuurder)" />
         <div class="row">
           <button class="btn btn-green" onclick="logRit()">Nu registreren</button>
         </div>
@@ -268,20 +269,31 @@
       <div class="card" id="rittenList"></div>
     </section>
 
-    <!-- APP 4: INSTELLINGEN -->
+    <!-- APP 4: LOGIN & FIREBASE -->
     <section id="settingsApp" class="app-view">
       <div class="back-bar">
         <button class="btn" onclick="openApp('homeView')">⬅ Terug</button>
-        <h2 style="margin:0;">Instellingen &amp; Firebase</h2>
+        <h2 style="margin:0;">Login &amp; Firebase</h2>
       </div>
+
       <div class="card">
-        <p style="margin-top:0; color:var(--muted);">
-          Plak hieronder je Firebase Realtime Database URL (bijv. <code>https://jouw-project-default-rtdb.europe-west1.firebasedatabase.app</code>) om direct te synchroniseren tussen telefoon en tablet.
-        </p>
-        <input id="fbUrlInput" type="url" placeholder="https://....firebasedatabase.app" />
+        <h3 style="margin-top:0;">Inloggen (E-mail / Wachtwoord)</h3>
+        <input id="loginEmail" type="email" placeholder="E-mailadres" autocomplete="username" />
+        <input id="loginPassword" type="password" placeholder="Wachtwoord" autocomplete="current-password" />
         <div class="row">
-          <button class="btn btn-primary" onclick="saveFirebaseUrl()">Opslaan &amp; Verbinden</button>
-          <button class="btn" onclick="syncAll()">Nu synchroniseren</button>
+          <button class="btn btn-green" onclick="signInEmail()">Inloggen</button>
+          <button class="btn btn-red" onclick="signOutUser()">Uitloggen</button>
+          <button class="btn" onclick="syncAll()">Nu ophalen</button>
+        </div>
+        <div class="msg" id="authMsg"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Actief project</h3>
+        <div style="color:var(--muted); font-size:0.92rem;">
+          Project: <strong>luukprof</strong><br />
+          Regio DB: <code>europe-west1</code><br />
+          Pad: <code>/users/&lt;uid&gt;/wagt_os</code>
         </div>
       </div>
     </section>
@@ -289,15 +301,25 @@
 
   <footer id="clock">Laden...</footer>
 
-  <script>
-    // Service Worker registreren voor PWA
+  <script type="module">
+    import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // Data & State
+    const firebaseConfig = {
+      apiKey: "AIzaSyD27wtK0_4CNYDnJ6bIYpNw2bAMR2EpCRw",
+      authDomain: "luukprof.firebaseapp.com",
+      databaseURL: "https://luukprof-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "luukprof",
+      storageBucket: "luukprof.firebasestorage.app",
+      messagingSenderId: "582237613252",
+      appId: "1:582237613252:web:a93636bac55dd5e1502d91"
+    };
+
     const STORAGE_KEY = 'wagt_os_data_v1';
-    const FB_KEY = 'wagt_os_fb_url';
     const FLUID_LIMIT = 1000;
 
     let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
@@ -306,47 +328,81 @@
       ritten: []
     };
 
-    function getFbUrl() {
-      return (localStorage.getItem(FB_KEY) || '').replace(/\/$/, '');
-    }
+    const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    let currentUser = null;
 
-    function updateStatus(online, text) {
+    function setStatus(mode, text) {
       const dot = document.getElementById('dbDot');
-      const lbl = document.getElementById('dbStatus');
-      dot.className = online ? 'dot' : 'dot offline';
-      lbl.textContent = text;
+      dot.className = `dot ${mode}`;
+      document.getElementById('dbStatus').textContent = text;
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderAll();
-      pushToFirebase();
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (user) {
+        setStatus('', `Ingelogd: ${user.email}`);
+        document.getElementById('tileAuthSub').textContent = user.email;
+        document.getElementById('authMsg').textContent = `Actieve UID: ${user.uid}`;
+        await syncAll();
+      } else {
+        setStatus('locked', 'Niet ingelogd');
+        document.getElementById('tileAuthSub').textContent = 'Inloggen vereist';
+        document.getElementById('authMsg').textContent = 'Log in om met Firebase te synchroniseren.';
+      }
+    });
+
+    async function getDbUrlWithToken() {
+      if (!currentUser) return '';
+      const token = await currentUser.getIdToken();
+      const base = firebaseConfig.databaseURL.replace(/\/$/, '');
+      return `${base}/users/${currentUser.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
     }
+
+    window.signInEmail = async function () {
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPassword').value;
+      if (!email || !pass) {
+        document.getElementById('authMsg').textContent = 'Vul zowel e-mailadres als wachtwoord in.';
+        return;
+      }
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        document.getElementById('authMsg').textContent = 'Ingelogd.';
+      } catch (e) {
+        document.getElementById('authMsg').textContent = `Inlogfout: ${e.message}`;
+      }
+    };
+
+    window.signOutUser = async function () {
+      await signOut(auth);
+      document.getElementById('authMsg').textContent = 'Uitgelogd.';
+    };
 
     async function pushToFirebase() {
-      const url = getFbUrl();
-      if (!url) return;
+      const endpoint = await getDbUrlWithToken();
+      if (!endpoint) return;
       try {
-        const res = await fetch(`${url}/wagt_os.json`, {
+        const res = await fetch(endpoint, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(state)
         });
-        if (res.ok) updateStatus(true, 'Firebase verbonden');
-        else updateStatus(false, 'Firebase fout');
+        if (res.ok) setStatus('', `Gesynchroniseerd (${currentUser.email})`);
+        else setStatus('locked', 'Toegang geweigerd (check Rules/UID)');
       } catch (e) {
-        updateStatus(false, 'Offline (lokaal opgeslagen)');
+        setStatus('offline', 'Offline (lokaal opgeslagen)');
       }
     }
 
-    async function syncAll() {
-      const url = getFbUrl();
-      if (!url) {
-        updateStatus(false, 'Lokaal (geen Firebase)');
+    window.syncAll = async function () {
+      const endpoint = await getDbUrlWithToken();
+      if (!endpoint) {
+        document.getElementById('authMsg').textContent = 'Log eerst in om data op te halen.';
         return;
       }
       try {
-        const res = await fetch(`${url}/wagt_os.json`);
+        const res = await fetch(endpoint);
         if (res.ok) {
           const data = await res.json();
           if (data) {
@@ -358,39 +414,39 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             renderAll();
           }
-          updateStatus(true, 'Firebase verbonden');
+          setStatus('', `Gesynchroniseerd (${currentUser.email})`);
+        } else {
+          setStatus('locked', 'Toegang geweigerd (check Rules/UID)');
         }
       } catch (e) {
-        updateStatus(false, 'Offline');
+        setStatus('offline', 'Offline');
       }
+    };
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+      pushToFirebase();
     }
 
-    function saveFirebaseUrl() {
-      const val = document.getElementById('fbUrlInput').value.trim();
-      localStorage.setItem(FB_KEY, val);
-      syncAll();
-    }
-
-    // Navigatie
-    function openApp(id) {
+    window.openApp = function (id) {
       document.querySelectorAll('.app-view').forEach(el => el.classList.remove('active'));
       document.getElementById(id).classList.add('active');
-    }
+    };
 
-    // Inname functies
-    function addFluid(ml, label) {
+    window.addFluid = function (ml, label) {
       const time = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
       state.fluids.unshift({ ml, label, time });
       saveState();
-    }
-    function resetFluid() {
+    };
+
+    window.resetFluid = function () {
       if (!confirm('Alle inname van vandaag wissen?')) return;
       state.fluids = [];
       saveState();
-    }
+    };
 
-    // Notities functies
-    function saveNote() {
+    window.saveNote = function () {
       const input = document.getElementById('noteInput');
       const text = input.value.trim();
       if (!text) return;
@@ -398,25 +454,23 @@
       state.notes.unshift({ text, time });
       input.value = '';
       saveState();
-    }
-    function deleteNote(idx) {
+    };
+
+    window.deleteNote = function (idx) {
       state.notes.splice(idx, 1);
       saveState();
-    }
+    };
 
-    // Ritten functies
-    function logRit() {
+    window.logRit = function () {
       const type = document.getElementById('ritType').value;
       const note = document.getElementById('ritNote').value.trim();
       const time = new Date().toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
       state.ritten.unshift({ type, note, time });
       document.getElementById('ritNote').value = '';
       saveState();
-    }
+    };
 
-    // Renderen
     function renderAll() {
-      // Vocht
       const total = state.fluids.reduce((sum, item) => sum + item.ml, 0);
       document.getElementById('vochtTotal').textContent = `${total} / ${FLUID_LIMIT} ml`;
       document.getElementById('tileVochtSub').textContent = `${total} / ${FLUID_LIMIT} ml`;
@@ -425,37 +479,30 @@
       bar.style.width = pct + '%';
       bar.style.background = pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--orange)' : 'var(--green)';
 
-      const vList = document.getElementById('vochtList');
-      vList.innerHTML = state.fluids.length
+      document.getElementById('vochtList').innerHTML = state.fluids.length
         ? state.fluids.map(i => `<div class="list-item"><span>${i.time} – ${i.label}</span><strong>+${i.ml} ml</strong></div>`).join('')
         : '<div style="color:var(--muted);">Nog niets gelogd.</div>';
 
-      // Notities
       document.getElementById('tileNotesSub').textContent = `${state.notes.length} items`;
-      const nList = document.getElementById('notesList');
-      nList.innerHTML = state.notes.length
+      document.getElementById('notesList').innerHTML = state.notes.length
         ? state.notes.map((n, i) => `<div class="list-item"><div><div>${n.text}</div><small style="color:var(--muted);">${n.time}</small></div><button class="btn" style="padding:4px 10px;" onclick="deleteNote(${i})">✕</button></div>`).join('')
         : '<div style="color:var(--muted);">Geen notities.</div>';
 
-      // Ritten
-      const rList = document.getElementById('rittenList');
-      rList.innerHTML = state.ritten.length
+      document.getElementById('tileRittenSub').textContent = `${state.ritten.length} ritten`;
+      document.getElementById('rittenList').innerHTML = state.ritten.length
         ? state.ritten.map(r => `<div class="list-item"><div><strong>${r.type}</strong> ${r.note ? '– ' + r.note : ''}<br><small style="color:var(--muted);">${r.time}</small></div></div>`).join('')
         : '<div style="color:var(--muted);">Nog geen ritten gelogd.</div>';
     }
 
-    // Klok & Start
     function updateClock() {
       document.getElementById('clock').textContent = new Date().toLocaleString('nl-NL', {
         weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'
       });
     }
+
     setInterval(updateClock, 10000);
     updateClock();
-
-    document.getElementById('fbUrlInput').value = getFbUrl();
     renderAll();
-    syncAll();
   </script>
 </body>
 </html>

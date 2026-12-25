@@ -2,10 +2,7 @@
 export function renderTijden(container, ctx) {
   const { getActive, updateActive, navigate } = ctx;
   const s = getActive();
-
   const today = new Date().toISOString().slice(0, 10);
-  const startDatum = s.startDatum || today;
-  const eindDatum = s.eindDatum || today;
 
   container.innerHTML = `
     <div class="back-bar">
@@ -17,50 +14,77 @@ export function renderTijden(container, ctx) {
     </div>
 
     <div class="card">
-      <label>Startdatum (avond)</label>
-      <input id="dStartDatum" type="date" value="${startDatum}" />
+      <h3 style="margin-top:0;">Afspraak</h3>
+      <div class="row">
+        <div style="flex:1; min-width:160px;">
+          <label>Afspraak datum</label>
+          <input id="tAfspraakDatum" type="date" value="${s.afspraakDatum || today}" />
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label>Afspraak tijd</label>
+          <input id="tAfspraakTijd" type="time" value="${s.afspraakTijd || ''}" />
+        </div>
+      </div>
 
-      <label style="display:block; margin-top:12px;">Starttijd</label>
-      <input id="dStartTijd" type="time" value="${s.startTijd || ''}" />
+      <h3 style="margin-top:18px;">Start</h3>
+      <div class="row">
+        <div style="flex:1; min-width:160px;">
+          <label>Start datum</label>
+          <input id="tStartDatum" type="date" value="${s.startDatum || today}" />
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label>Start tijd</label>
+          <input id="tStartTijd" type="time" value="${s.startTijd || ''}" />
+        </div>
+      </div>
 
-      <label style="display:block; margin-top:12px;">Einddatum (ochtend)</label>
-      <input id="dEindDatum" type="date" value="${eindDatum}" />
+      <h3 style="margin-top:18px;">Stop</h3>
+      <div class="row">
+        <div style="flex:1; min-width:160px;">
+          <label>Stop datum</label>
+          <input id="tStopDatum" type="date" value="${s.stopDatum || s.eindDatum || today}" />
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label>Stop tijd</label>
+          <input id="tStopTijd" type="time" value="${s.stopTijd || s.eindTijd || ''}" />
+        </div>
+      </div>
 
-      <label style="display:block; margin-top:12px;">Eindtijd</label>
-      <input id="dEindTijd" type="time" value="${s.eindTijd || ''}" />
-
-      <div class="row" style="margin-top:16px;">
+      <div class="row" style="margin-top:18px;">
         <button class="btn btn-primary" id="btnNuStart">Nu starten</button>
-        <button class="btn btn-primary" id="btnNuEind">Nu afronden</button>
+        <button class="btn btn-primary" id="btnNuStop">Nu stoppen</button>
         <button class="btn btn-green" id="btnSave">Opslaan op regel</button>
       </div>
       <div class="msg" id="tijdenMsg"></div>
     </div>
   `;
 
-  const nowTime = () => new Date().toTimeString().slice(0, 5);
   const nowDate = () => new Date().toISOString().slice(0, 10);
+  const nowTime = () => new Date().toTimeString().slice(0, 5);
 
   document.getElementById('btnBack').addEventListener('click', () => navigate('dialyse'));
 
   document.getElementById('btnNuStart').addEventListener('click', () => {
-    document.getElementById('dStartDatum').value = nowDate();
-    document.getElementById('dStartTijd').value = nowTime();
+    document.getElementById('tStartDatum').value = nowDate();
+    document.getElementById('tStartTijd').value = nowTime();
   });
 
-  document.getElementById('btnNuEind').addEventListener('click', () => {
-    document.getElementById('dEindDatum').value = nowDate();
-    document.getElementById('dEindTijd').value = nowTime();
+  document.getElementById('btnNuStop').addEventListener('click', () => {
+    document.getElementById('tStopDatum').value = nowDate();
+    document.getElementById('tStopTijd').value = nowTime();
   });
 
   document.getElementById('btnSave').addEventListener('click', () => {
-    const patch = {
-      startDatum: document.getElementById('dStartDatum').value,
-      startTijd: document.getElementById('dStartTijd').value,
-      eindDatum: document.getElementById('dEindDatum').value,
-      eindTijd: document.getElementById('dEindTijd').value
-    };
-    updateActive(patch);
-    document.getElementById('tijdenMsg').textContent = 'Tijden opgeslagen in de actieve dialyseregel.';
+    updateActive({
+      afspraakDatum: document.getElementById('tAfspraakDatum').value,
+      afspraakTijd: document.getElementById('tAfspraakTijd').value,
+      startDatum: document.getElementById('tStartDatum').value,
+      startTijd: document.getElementById('tStartTijd').value,
+      stopDatum: document.getElementById('tStopDatum').value,
+      stopTijd: document.getElementById('tStopTijd').value,
+      eindDatum: document.getElementById('tStopDatum').value,
+      eindTijd: document.getElementById('tStopTijd').value
+    });
+    document.getElementById('tijdenMsg').textContent = 'Afspraak-, start- en stoptijden opgeslagen op de actieve regel.';
   });
 }

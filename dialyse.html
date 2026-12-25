@@ -98,7 +98,7 @@
 
     <section id="p-gewicht" class="card panel" style="display:none;">
       <div class="card" style="background:var(--bg); text-align:center;">
-        <div style="color:var(--muted);">UF-advies (pre − droog + 0.3)</div>
+        <div id="ufFormulaLabel" style="color:var(--muted);">UF-advies (pre − droog + 0.3)</div>
         <div id="ufAdv" style="font-size:2.2rem; font-weight:800;">—</div>
       </div>
       <div class="grid">
@@ -166,6 +166,8 @@
       <h3 style="margin-top:0;">Dialyse &amp; Monitor Instellingen</h3>
       <div class="grid">
         <div><label>Standaard drooggewicht (kg)</label><input id="cfgDry" type="number" step="0.1" /></div>
+        <div><label>UF-marge Nacht (L)</label><input id="cfgUfMarginNight" type="number" step="0.05" /></div>
+        <div><label>UF-marge Dag (L)</label><input id="cfgUfMarginDay" type="number" step="0.05" /></div>
         <div><label>UF-grens oranje (L)</label><input id="cfgUfOrange" type="number" step="0.1" /></div>
         <div><label>UF-grens rood (L)</label><input id="cfgUfRed" type="number" step="0.1" /></div>
         <div><label>Vocht daglimiet (ml)</label><input id="cfgFluidLimit" type="number" step="50" /></div>
@@ -240,7 +242,15 @@
       return null;
     }
 
-    const defaultInstellingen = () => ({ droogGewicht: 109, ufOrange: 4.0, ufRed: 4.5, fluidLimit: 1000 });
+    const defaultInstellingen = () => ({
+      droogGewicht: 109,
+      ufMarginNight: 0.3,
+      ufMarginDay: 0.6,
+      ufOrange: 4.0,
+      ufRed: 4.5,
+      fluidLimit: 1000
+    });
+
     const makeSession = (dry = 109) => ({
       id: today() + '_' + Math.random().toString(36).slice(2, 6),
       dagNacht: 'nacht',
@@ -339,6 +349,7 @@
       currentShiftMode = mode === 'dag' ? 'dag' : 'nacht';
       paintShiftButtons();
       window.syncDatesFromAfspraak();
+      window.calcUf();
     };
 
     window.syncDatesFromAfspraak = () => {
@@ -364,6 +375,12 @@
     window.saveTijden = () => {
       window.syncDatesFromAfspraak();
       const dur = calcDuration(startDatum.value, startTijd.value, stopDatum.value, stopTijd.value);
+      const cfg = state.dialyse.instellingen;
+      const margin = currentShiftMode === 'dag' ? cfg.ufMarginDay : cfg.ufMarginNight;
+      const d = parseFloat(dry.value);
+      const p = parseFloat(pre.value);
+      const ufAdv = Number.isFinite(d) && Number.isFinite(p) ? Number((p - d + margin).toFixed(2)) : getTargetRecord().ufAdvies ?? null;
+
       patchTarget({
         dagNacht: currentShiftMode,
         afspraakDatum: afspraakDatum.value,
@@ -373,18 +390,26 @@
         stopDatum: stopDatum.value,
         stopTijd: stopTijd.value,
         duurMinuten: dur.minutes != null && dur.minutes >= 0 ? dur.minutes : null,
-        duurTekst: dur.text
+        duurTekst: dur.text,
+        ufAdvies: ufAdv
       });
       msgTijden.textContent = editingRegelIndex !== null
         ? `Gearchiveerde regel ${editingRegelIndex + 1} bijgewerkt (duur: ${dur.text}).`
         : `Opgeslagen (duur: ${dur.text}).`;
     };
 
+    function getActiveUfMargin() {
+      const cfg = state.dialyse.instellingen;
+      return currentShiftMode === 'dag' ? cfg.ufMarginDay : cfg.ufMarginNight;
+    }
+
     window.calcUf = () => {
       const cfg = state.dialyse.instellingen;
+      const margin = getActiveUfMargin();
+      ufFormulaLabel.textContent = `UF-advies (pre − droog + ${margin.toFixed(1)} · ${currentShiftMode === 'dag' ? 'Dag' : 'Nacht'})`;
       const d = parseFloat(dry.value), p = parseFloat(pre.value);
       if (!Number.isFinite(d) || !Number.isFinite(p)) { ufAdv.textContent = '—'; return; }
-      const uf = Number((p - d + 0.3).toFixed(2));
+      const uf = Number((p - d + margin).toFixed(2));
       ufAdv.textContent = `${uf.toFixed(2)} L`;
       ufAdv.style.color = uf >= cfg.ufRed ? 'var(--red)' : uf >= cfg.ufOrange ? 'var(--orange)' : 'var(--green)';
     };
@@ -405,13 +430,14 @@
       const po = n('post');
       let werk = n('werkUf');
       if (p != null && po != null) werk = Number((p - po).toFixed(2));
+      const margin = getActiveUfMargin();
       patchTarget({
         droogGewicht: d,
         preGewicht: p,
         postGewicht: po,
         ingesteldUf: n('ingUf'),
         werkelijkUf: werk,
-        ufAdvies: p != null ? Number((p - d + 0.3).toFixed(2)) : null
+        ufAdvies: p != null ? Number((p - d + margin).toFixed(2)) : null
       });
       msgGewicht.textContent = editingRegelIndex !== null ? `Gearchiveerde regel ${editingRegelIndex + 1} bijgewerkt.` : 'Opgeslagen.';
     };
@@ -462,12 +488,16 @@
 
     window.saveInstellingen = () => {
       const dryVal = parseFloat(cfgDry.value);
+      const nightVal = parseFloat(cfgUfMarginNight.value);
+      const dayVal = parseFloat(cfgUfMarginDay.value);
       const orVal = parseFloat(cfgUfOrange.value);
       const redVal = parseFloat(cfgUfRed.value);
       const flVal = parseInt(cfgFluidLimit.value, 10);
 
       state.dialyse.instellingen = {
         droogGewicht: Number.isFinite(dryVal) ? dryVal : 109,
+        ufMarginNight: Number.isFinite(nightVal) ? nightVal : 0.3,
+        ufMarginDay: Number.isFinite(dayVal) ? dayVal : 0.6,
         ufOrange: Number.isFinite(orVal) ? orVal : 4.0,
         ufRed: Number.isFinite(redVal) ? redVal : 4.5,
         fluidLimit: Number.isFinite(flVal) && flVal > 0 ? flVal : 1000
@@ -508,6 +538,7 @@
           ? (i === 0 ? 'Actieve sessie' : `Sessie ${i}`)
           : (target === 'actief' ? 'Actieve sessie' : `Sessie ${target + 1}`);
         const mode = (r.dagNacht || 'nacht').toUpperCase();
+        const margin = r.dagNacht === 'dag' ? cfg.ufMarginDay : cfg.ufMarginNight;
         const dur = getRecordDuration(r);
         if (dur.minutes != null && dur.minutes >= 0) totalMinutes += dur.minutes;
 
@@ -524,7 +555,7 @@
         return `
           <section class="session-block">
             <div class="session-head">
-              <div><strong>${esc(label)}</strong> <span class="badge">${esc(mode)}</span></div>
+              <div><strong>${esc(label)}</strong> <span class="badge">${esc(mode)} (+${esc(margin.toFixed(1))} L)</span></div>
               <div class="meta">Duur: <strong>${esc(dur.text)}</strong> · ID: ${esc(r.id || '—')}</div>
             </div>
             <table>
@@ -610,7 +641,7 @@
   </header>
   ${rowsHtml}
   <footer class="footer">
-    <span>UF-drempels: Groen &lt; ${esc(cfg.ufOrange)} L · Oranje ≥ ${esc(cfg.ufOrange)} L · Rood ≥ ${esc(cfg.ufRed)} L</span>
+    <span>Marges: Nacht +${esc(cfg.ufMarginNight.toFixed(1))} L · Dag +${esc(cfg.ufMarginDay.toFixed(1))} L · UF-drempels: Oranje ≥ ${esc(cfg.ufOrange)} L · Rood ≥ ${esc(cfg.ufRed)} L</span>
     <span>Totale duur: ${esc(totalText)} · Sessies: ${list.length}</span>
   </footer>
   <script>window.onload = () => setTimeout(() => window.print(), 250);<\/script>
@@ -659,6 +690,8 @@
       sys.value = a.bpSys ?? ''; dia.value = a.bpDia ?? ''; hr.value = a.hartslag ?? ''; verslag.value = a.verslag || '';
 
       cfgDry.value = cfg.droogGewicht;
+      cfgUfMarginNight.value = cfg.ufMarginNight;
+      cfgUfMarginDay.value = cfg.ufMarginDay;
       cfgUfOrange.value = cfg.ufOrange;
       cfgUfRed.value = cfg.ufRed;
       cfgFluidLimit.value = cfg.fluidLimit;

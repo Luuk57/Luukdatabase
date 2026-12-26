@@ -178,7 +178,10 @@
     };
 
     const STORAGE_KEY = 'wagt_os_clean_v1';
-    const today = () => new Date().toISOString().slice(0, 10);
+    const today = () => {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    };
     const nowTime = () => new Date().toTimeString().slice(0, 5);
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
@@ -234,6 +237,16 @@
       return dates.length ? dates : [formatIsoDate(startDt)];
     }
 
+    function rideSortKey(r) {
+      const d = r?.afspraakDatum || r?.startDatum || '9999-12-31';
+      const t = r?.afspraakTijd || r?.startTijd || '23:59';
+      return `${d}T${t}`;
+    }
+
+    function compareRidesAsc(a, b) {
+      return rideSortKey(a).localeCompare(rideSortKey(b));
+    }
+
     let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     state.vervoer = {
       gepland: [],
@@ -244,6 +257,32 @@
       bedrijven: ['Prive', 'Comtax', 'Bluecab'],
       ...(state.vervoer || {})
     };
+
+    function promoteTodayRides() {
+      const t = today();
+      const planned = Array.isArray(state.vervoer.gepland) ? state.vervoer.gepland : [];
+      const active = Array.isArray(state.vervoer.actief) ? state.vervoer.actief : [];
+      const activeIds = new Set(active.map((r) => r.id));
+      const remaining = [];
+      let changed = false;
+
+      for (const r of planned) {
+        const isToday = r?.afspraakDatum === t || (!r?.afspraakDatum && r?.startDatum === t);
+        if (isToday) {
+          if (!activeIds.has(r.id)) {
+            active.push(r);
+            activeIds.add(r.id);
+          }
+          changed = true;
+        } else {
+          remaining.push(r);
+        }
+      }
+
+      state.vervoer.gepland = remaining.sort(compareRidesAsc);
+      state.vervoer.actief = active.sort(compareRidesAsc);
+      return changed;
+    }
 
     let editTarget = null;
     const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
@@ -258,7 +297,10 @@
       const c = String(r?.chauffeur || '').toLowerCase();
       return s === 'Prive' || c === 'luuk' || c === 'jenny';
     }
-    function saveAll() {
+    function saveAll(skipPromote = false) {
+      if (!skipPromote) promoteTodayRides();
+      state.vervoer.gepland = (state.vervoer.gepland || []).sort(compareRidesAsc);
+      state.vervoer.actief = (state.vervoer.actief || []).sort(compareRidesAsc);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
       pushRemote().catch(() => {});
@@ -385,7 +427,7 @@
       if (startNow) {
         if (!rec.startDatum) rec.startDatum = today();
         if (!rec.startTijd) rec.startTijd = nowTime();
-        state.vervoer.actief.unshift(rec);
+        state.vervoer.actief.push(rec);
         clearForm();
         saveAll();
         openTab('actief');
@@ -401,10 +443,13 @@
         startDatum: startOffset != null ? addDaysIso(d, startOffset) : '',
         stopDatum: stopOffset != null ? addDaysIso(d, stopOffset) : ''
       }));
-      state.vervoer.gepland.unshift(...generated.reverse());
+      state.vervoer.gepland.push(...generated);
       clearForm();
-      msgPlan.textContent = generated.length > 1 ? `${generated.length} herhalingsritten opgeslagen in Planning.` : 'Rit opgeslagen in Planning.';
-      saveAll();
+      const promoted = promoteTodayRides();
+      msgPlan.textContent = promoted
+        ? 'Rit(ten) van vandaag direct naar Actieve Rit(ten) verplaatst.'
+        : (generated.length > 1 ? `${generated.length} herhalingsritten opgeslagen in Planning.` : 'Rit opgeslagen in Planning.');
+      saveAll(true);
     };
 
     window.startRide = (bucket, idx) => {
@@ -412,7 +457,7 @@
       if (!rec) return;
       rec.startDatum = rec.startDatum || today();
       rec.startTijd = rec.startTijd || nowTime();
-      state.vervoer.actief.unshift(rec);
+      state.vervoer.actief.push(rec);
       saveAll();
       openTab('actief');
     };
@@ -562,19 +607,19 @@
       const filter = filterSoort.value;
       const match = (r) => filter === 'ALL' || normalizeSoort(r.soort) === filter;
 
-      const active = (state.vervoer.actief || []).filter(match);
+      const active = (state.vervoer.actief || []).map((r, i) => ({ r, i })).filter(({ r }) => match(r));
       activeList.innerHTML = active.length
-        ? active.map((r, i) => renderRideCard(r, 'actief', i, 'active')).join('')
+        ? active.map(({ r, i }) => renderRideCard(r, 'actief', i, 'active')).join('')
         : '<div class="card msg">Geen actieve ritten.</div>';
 
-      const planned = (state.vervoer.gepland || []).filter(match);
+      const planned = (state.vervoer.gepland || []).map((r, i) => ({ r, i })).filter(({ r }) => match(r));
       plannedList.innerHTML = planned.length
-        ? `<h3 style="margin:4px 0 10px;">Gepland (${planned.length})</h3>` + planned.map((r, i) => renderRideCard(r, 'gepland', i, 'planned')).join('')
+        ? `<h3 style="margin:4px 0 10px;">Gepland (${planned.length})</h3>` + planned.map(({ r, i }) => renderRideCard(r, 'gepland', i, 'planned')).join('')
         : '';
 
-      const hist = (state.vervoer.geschiedenis || []).filter(match);
+      const hist = (state.vervoer.geschiedenis || []).map((r, i) => ({ r, i })).filter(({ r }) => match(r));
       historyList.innerHTML = hist.length
-        ? `<h3 style="margin:14px 0 10px;">Voltooid (${hist.length})</h3>` + hist.map((r, i) => renderRideCard(r, 'geschiedenis', i, 'history')).join('')
+        ? `<h3 style="margin:14px 0 10px;">Voltooid (${hist.length})</h3>` + hist.map(({ r, i }) => renderRideCard(r, 'geschiedenis', i, 'history')).join('')
         : (!planned.length ? '<div class="card msg">Nog geen geplande of voltooide ritten.</div>' : '');
     }
 
@@ -598,8 +643,12 @@
               bedrijven: data.vervoer?.bedrijven?.length ? data.vervoer.bedrijven : ['Prive', 'Comtax', 'Bluecab']
             }
           };
+          const promoted = promoteTodayRides();
+          state.vervoer.gepland = (state.vervoer.gepland || []).sort(compareRidesAsc);
+          state.vervoer.actief = (state.vervoer.actief || []).sort(compareRidesAsc);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           renderAll();
+          if (promoted) pushRemote().catch(() => {});
         }
         syncDot.className = 'dot ok';
         syncTxt.textContent = 'Gesynct';
@@ -609,6 +658,9 @@
     afspraakDatum.value = today();
     soort.value = 'Prive';
     applySoortDefaults();
+    if (promoteTodayRides()) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
     renderAll();
   </script>
 </body>

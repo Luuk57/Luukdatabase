@@ -45,6 +45,7 @@
     .stop-row input[type="text"] { flex: 1; min-width: 180px; margin-top: 0; padding: 9px 10px; font-size: 0.92rem; }
     .stop-row input[type="time"] { width: 125px; margin-top: 0; padding: 9px 10px; font-size: 0.92rem; }
     .stop-cell { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); font-size: 0.88rem; }
+    .stop-status { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -493,17 +494,63 @@
       openTab('overzicht');
     };
 
-    window.addStop = (bucket, idx, cardId) => {
+    function formatNominatimAddress(data) {
+      const a = data?.address || {};
+      const street = [a.road || a.pedestrian || a.footway || a.neighbourhood, a.house_number].filter(Boolean).join(' ').trim();
+      const city = a.city || a.town || a.village || a.municipality || a.hamlet || '';
+      const short = [street, city].filter(Boolean).join(', ').trim();
+      return short || (data?.display_name ? data.display_name.split(',').slice(0, 3).join(',').trim() : '');
+    }
+
+    async function reverseGeocode(lat, lon) {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&accept-language=nl`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Adres opzoeken mislukt.');
+      const data = await res.json();
+      const addr = formatNominatimAddress(data);
+      if (!addr) throw new Error('Geen straatadres gevonden.');
+      return addr;
+    }
+
+    function getCurrentPositionPromise() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error('GPS wordt niet ondersteund door deze browser.'));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(resolve, (err) => {
+          if (err.code === 1) reject(new Error('Locatietoegang geweigerd. Sta GPS toe in de browser.'));
+          else if (err.code === 2) reject(new Error('GPS-signaal niet beschikbaar.'));
+          else reject(new Error('GPS time-out. Probeer opnieuw.'));
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+      });
+    }
+
+    window.addStop = async (bucket, idx, cardId) => {
       const r = state.vervoer[bucket]?.[idx];
       if (!r) return;
       const addrEl = document.getElementById(`stopAddr_${cardId}`);
       const timeEl = document.getElementById(`stopTime_${cardId}`);
-      const addr = (addrEl?.value || '').trim();
-      const time = (timeEl?.value || '').trim() || nowTime();
+      const statusEl = document.getElementById(`stopStatus_${cardId}`);
+      const manualAddr = (addrEl?.value || '').trim();
+      const time = nowTime();
+
+      if (timeEl) timeEl.value = time;
+
+      let addr = manualAddr;
       if (!addr) {
-        alert('Vul eerst een tussenstop adres in.');
-        return;
+        if (statusEl) statusEl.textContent = 'GPS-adres ophalen...';
+        try {
+          const pos = await getCurrentPositionPromise();
+          addr = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+          if (addrEl) addrEl.value = addr;
+          if (statusEl) statusEl.textContent = `Opgeslagen: ${addr} (${time})`;
+        } catch (e) {
+          if (statusEl) statusEl.textContent = e.message || 'Kon GPS-adres niet ophalen.';
+          return;
+        }
       }
+
       const entry = `${addr} (${time})`;
       r.tussenstops = r.tussenstops ? `${r.tussenstops} | ${entry}` : entry;
       learnValue(state.vervoer.locaties, addr);
@@ -644,10 +691,11 @@
           ${showStops ? `
             <div class="stop-box">
               <div class="stop-row">
-                <input id="stopAddr_${attrEsc(cardId)}" type="text" placeholder="Tussen stop adres" />
+                <input id="stopAddr_${attrEsc(cardId)}" type="text" placeholder="Leeg laten voor GPS-adres" />
                 <input id="stopTime_${attrEsc(cardId)}" type="time" value="${attrEsc(nowTime())}" />
-                <button type="button" class="btn btn-sm btn-primary" onclick="addStop('${bucket}',${idx},'${attrEsc(cardId)}')">+ Tussenstop</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="addStop('${bucket}',${idx},'${attrEsc(cardId)}')">Tussenstop</button>
               </div>
+              <div class="stop-status" id="stopStatus_${attrEsc(cardId)}"></div>
               <div class="stop-cell"><strong>Tussenstops:</strong> ${esc(r.tussenstops || 'Nog geen')}</div>
             </div>
           ` : ''}

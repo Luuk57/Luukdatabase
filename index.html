@@ -118,6 +118,13 @@
         <div class="tile-live-track" style="margin-top:10px;"><div class="tile-live-fill" id="medFill" style="background:var(--green);"></div></div>
       </a>
 
+      <a class="tile" id="tileHabits" href="./habits.html">
+        <div class="tile-icon">✅</div>
+        <div class="tile-title">Habits &amp; Klussen</div>
+        <div class="tile-sub" id="subHabits">0 / 0 vandaag</div>
+        <div class="tile-live-track" style="margin-top:10px;"><div class="tile-live-fill" id="habitsFill" style="background:var(--green);"></div></div>
+      </a>
+
       <div class="tile" onclick="toggleLogin()">
         <div class="tile-icon">🔐</div>
         <div class="tile-title">Login &amp; DB</div>
@@ -248,14 +255,24 @@
 
     function renderMedicatieTile(s, nowMs) {
       const schema = (Array.isArray(s.medicatie?.schema) ? s.medicatie.schema : []).filter((m) => m.actief !== false);
-
-      const total = schema.length || 20;
+      const total = schema.length;
       const d = localTodayIso(nowMs);
       const dayLog = s.medicatie?.logs?.[d] || {};
       const taken = schema.filter((m) => dayLog[m.id]?.taken).length;
       const pct = total ? Math.round((taken / total) * 100) : 0;
       document.getElementById('subMedicatie').textContent = `${taken} / ${total} vandaag (${pct}%)`;
       document.getElementById('medFill').style.width = `${pct}%`;
+    }
+
+    function renderHabitsTile(s, nowMs) {
+      const items = (Array.isArray(s.habits?.items) ? s.habits.items : []).filter((h) => h.actief !== false);
+      const total = items.length;
+      const d = localTodayIso(nowMs);
+      const dayLog = s.habits?.logs?.[d] || {};
+      const done = items.filter((h) => dayLog[h.id]?.done).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('subHabits').textContent = `${done} / ${total} vandaag (${pct}%)`;
+      document.getElementById('habitsFill').style.width = `${pct}%`;
     }
 
     function renderBloeddrukTile(s) {
@@ -482,6 +499,7 @@
       renderVochtTileProgress(s, now);
       renderBloeddrukTile(s);
       renderMedicatieTile(s, now);
+      renderHabitsTile(s, now);
     }
 
     function renderCounts() {

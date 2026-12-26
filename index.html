@@ -20,30 +20,21 @@
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
     .dot.locked { background: var(--red); }
 
-    .live-banner { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 18px; display: none; }
-    .live-banner.show { display: block; }
-    .live-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-    .live-title { font-weight: 700; font-size: 0.98rem; }
-    .live-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.35rem; font-weight: 800; color: var(--orange); }
-    .live-sub { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
-    .live-track { width: 100%; height: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-    .live-fill { height: 100%; width: 0%; background: var(--orange); border-radius: 999px; transition: width 0.5s linear; }
-
     main { flex: 1; padding: 16px; max-width: 1100px; width: 100%; margin: 0 auto; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 14px; }
-    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 14px; text-align: center; text-decoration: none; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 155px; cursor: pointer; position: relative; overflow: hidden; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 14px; }
+    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 14px; text-align: center; text-decoration: none; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 165px; cursor: pointer; position: relative; overflow: hidden; }
     .tile:active { transform: scale(0.97); background: var(--surface-hover); }
     .tile-icon { font-size: 2.2rem; margin-bottom: 8px; }
     .tile-title { font-size: 1.1rem; font-weight: 700; }
     .tile-sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
 
-    /* Dialyse countdown in de tegel */
-    .dial-cd-wrap { display: none; width: 100%; margin-top: 8px; }
-    .dial-cd-wrap.show { display: block; }
-    .dial-cd-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.18rem; font-weight: 800; letter-spacing: 0.5px; }
-    .dial-cd-label { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-    .dial-cd-track { width: 100%; height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid var(--border); }
-    .dial-cd-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.5s linear, background-color 0.5s linear; }
+    /* Live teller in de tegels (Dialyse & Vervoer) */
+    .tile-live-wrap { display: none; width: 100%; margin-top: 8px; }
+    .tile-live-wrap.show { display: block; }
+    .tile-live-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.18rem; font-weight: 800; letter-spacing: 0.5px; }
+    .tile-live-label { font-size: 0.72rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile-live-track { width: 100%; height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid var(--border); }
+    .tile-live-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.5s linear, background-color 0.5s linear; }
 
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-top: 16px; }
     input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 1rem; margin-top: 8px; }
@@ -63,37 +54,36 @@
     </div>
   </header>
 
-  <section class="live-banner" id="liveBanner">
-    <div class="live-head">
-      <div class="live-title" id="liveTitle">Live status</div>
-      <div class="live-clock" id="liveClock">00:00:00</div>
-    </div>
-    <div class="live-sub" id="liveSub"></div>
-    <div class="live-track"><div class="live-fill" id="liveFill"></div></div>
-  </section>
-
   <main>
     <div class="grid">
       <a class="tile" id="tileDialyse" href="./dialyse.html">
         <div class="tile-icon">🩺</div>
         <div class="tile-title">Dialyse</div>
         <div class="tile-sub" id="subDialyse">0 regels · droog 109 kg</div>
-        <div class="dial-cd-wrap" id="dialCdWrap">
-          <div class="dial-cd-clock" id="dialCdClock">00:00:00</div>
-          <div class="dial-cd-label" id="dialCdLabel"></div>
-          <div class="dial-cd-track"><div class="dial-cd-fill" id="dialCdFill"></div></div>
+        <div class="tile-live-wrap" id="dialCdWrap">
+          <div class="tile-live-clock" id="dialCdClock">00:00:00</div>
+          <div class="tile-live-label" id="dialCdLabel"></div>
+          <div class="tile-live-track"><div class="tile-live-fill" id="dialCdFill"></div></div>
         </div>
       </a>
+
       <a class="tile" href="./vocht.html">
         <div class="tile-icon">💧</div>
         <div class="tile-title">Vochtinname</div>
         <div class="tile-sub" id="subVocht">0 / 1000 ml vandaag</div>
       </a>
-      <a class="tile" href="./vervoer.html">
+
+      <a class="tile" id="tileVervoer" href="./vervoer.html">
         <div class="tile-icon">🚕</div>
         <div class="tile-title">Vervoer</div>
         <div class="tile-sub" id="subVervoer">0 actief · 0 gepland</div>
+        <div class="tile-live-wrap" id="vervoerLiveWrap">
+          <div class="tile-live-clock" id="vervoerLiveClock">00:00:00</div>
+          <div class="tile-live-label" id="vervoerLiveLabel"></div>
+          <div class="tile-live-track"><div class="tile-live-fill" id="vervoerLiveFill"></div></div>
+        </div>
       </a>
+
       <div class="tile" onclick="toggleLogin()">
         <div class="tile-icon">🔐</div>
         <div class="tile-title">Login &amp; DB</div>
@@ -236,7 +226,6 @@
       wrap.classList.add('show');
 
       if (now < startMs) {
-        // Sessie staat al klaar maar is nog niet gestart
         clock.textContent = fmtHms(startMs - now);
         clock.style.color = 'var(--accent)';
         label.textContent = `Start om ${dial.startTijd}`;
@@ -244,7 +233,6 @@
         fill.style.backgroundColor = 'var(--accent)';
         tile.style.borderColor = 'var(--border)';
       } else if (now <= stopMs) {
-        // Sessie is bezig: rood -> groen
         const pct = Math.min(100, Math.max(0, ((now - startMs) / (stopMs - startMs)) * 100));
         const color = redToGreenColor(pct);
         clock.textContent = fmtHms(stopMs - now);
@@ -254,7 +242,6 @@
         fill.style.backgroundColor = color;
         tile.style.borderColor = color;
       } else {
-        // Eindtijd bereikt
         clock.textContent = '00:00:00';
         clock.style.color = 'var(--green)';
         label.textContent = `Klaar (${dial.stopTijd})`;
@@ -264,40 +251,78 @@
       }
     }
 
+    function pickActiveRide(rides, now) {
+      if (!Array.isArray(rides) || !rides.length) return null;
+      // Kies bij voorkeur een rit die nu bezig is, anders de eerstkomende
+      let upcoming = null;
+      for (const r of rides) {
+        if (!r || !r.startTijd) continue;
+        const sDate = r.startDatum || r.afspraakDatum;
+        const startMs = parseLocalMs(sDate, r.startTijd);
+        if (startMs == null) continue;
+        const eDate = r.stopDatum || sDate;
+        const stopMs = r.stopTijd ? parseLocalMs(eDate, r.stopTijd) : null;
+        if (now >= startMs && (stopMs == null || now <= stopMs)) {
+          return { r, startMs, stopMs };
+        }
+        if (now < startMs && (!upcoming || startMs < upcoming.startMs)) {
+          upcoming = { r, startMs, stopMs };
+        }
+      }
+      return upcoming;
+    }
+
+    function renderVervoerTileTimer(s, now) {
+      const wrap = document.getElementById('vervoerLiveWrap');
+      const clock = document.getElementById('vervoerLiveClock');
+      const label = document.getElementById('vervoerLiveLabel');
+      const fill = document.getElementById('vervoerLiveFill');
+      const tile = document.getElementById('tileVervoer');
+
+      const picked = pickActiveRide(s.vervoer?.actief, now);
+      if (!picked) {
+        wrap.classList.remove('show');
+        tile.style.borderColor = '';
+        return;
+      }
+
+      const { r, startMs, stopMs } = picked;
+      const route = `${r.van || '—'} → ${r.naar || '—'}`;
+      wrap.classList.add('show');
+
+      if (now < startMs) {
+        clock.textContent = fmtHms(startMs - now);
+        clock.style.color = 'var(--accent)';
+        label.textContent = `Start om ${r.startTijd} · ${route}`;
+        fill.style.width = '0%';
+        fill.style.backgroundColor = 'var(--accent)';
+        tile.style.borderColor = 'var(--border)';
+      } else {
+        const elapsed = now - startMs;
+        clock.textContent = fmtHms(elapsed);
+        if (stopMs != null && stopMs > startMs) {
+          const pct = Math.min(100, Math.max(0, (elapsed / (stopMs - startMs)) * 100));
+          const color = redToGreenColor(pct);
+          clock.style.color = color;
+          label.textContent = `${route} · tot ${r.stopTijd}`;
+          fill.style.width = `${pct}%`;
+          fill.style.backgroundColor = color;
+          tile.style.borderColor = color;
+        } else {
+          clock.style.color = 'var(--orange)';
+          label.textContent = `${route} · sinds ${r.startTijd}`;
+          fill.style.width = '100%';
+          fill.style.backgroundColor = 'var(--orange)';
+          tile.style.borderColor = 'var(--orange)';
+        }
+      }
+    }
+
     function renderLive() {
       const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       const now = Date.now();
-
-      // 1. Countdown direct in de Dialyse-tegel
       renderDialyseTileCountdown(s, now);
-
-      // 2. Actieve taxi/vervoersrit in de bovenste balk
-      const banner = document.getElementById('liveBanner');
-      const titleEl = document.getElementById('liveTitle');
-      const clockEl = document.getElementById('liveClock');
-      const subEl = document.getElementById('liveSub');
-      const fillEl = document.getElementById('liveFill');
-
-      const activeRides = Array.isArray(s.vervoer?.actief) ? s.vervoer.actief : [];
-      for (const r of activeRides) {
-        if (!r || !r.startDatum || !r.startTijd) continue;
-        const startMs = parseLocalMs(r.startDatum, r.startTijd);
-        const stopMs = (r.stopDatum && r.stopTijd) ? parseLocalMs(r.stopDatum, r.stopTijd) : null;
-        if (startMs != null && now >= startMs && (stopMs == null || now <= stopMs)) {
-          const elapsed = now - startMs;
-          const pct = (stopMs != null && stopMs > startMs)
-            ? Math.min(100, Math.max(0, (elapsed / (stopMs - startMs)) * 100))
-            : 100;
-          banner.classList.add('show');
-          titleEl.textContent = `🚕 Taxi: ${r.van || '—'} → ${r.naar || '—'}`;
-          clockEl.textContent = fmtHms(elapsed);
-          subEl.textContent = `Start: ${r.startDatum} ${r.startTijd}${r.stopTijd ? ` · Eind: ${r.stopDatum || r.startDatum} ${r.stopTijd}` : ''}`;
-          fillEl.style.width = `${pct}%`;
-          return;
-        }
-      }
-
-      banner.classList.remove('show');
+      renderVervoerTileTimer(s, now);
     }
 
     function renderCounts() {

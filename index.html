@@ -247,7 +247,8 @@
     }
 
     function renderMedicatieTile(s, nowMs) {
-      const schema = Array.isArray(s.medicatie?.schema) ? s.medicatie.schema : [];
+      const schema = (Array.isArray(s.medicatie?.schema) ? s.medicatie.schema : []).filter((m) => m.actief !== false);
+
       const total = schema.length || 20;
       const d = localTodayIso(nowMs);
       const dayLog = s.medicatie?.logs?.[d] || {};

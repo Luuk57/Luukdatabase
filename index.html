@@ -21,8 +21,8 @@
     .dot.locked { background: var(--red); }
 
     main { flex: 1; padding: 16px; max-width: 1100px; width: 100%; margin: 0 auto; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 14px; }
-    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 14px; text-align: center; text-decoration: none; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 165px; cursor: pointer; position: relative; overflow: hidden; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 14px; }
+    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 14px; text-align: center; text-decoration: none; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 175px; cursor: pointer; position: relative; overflow: hidden; }
     .tile:active { transform: scale(0.97); background: var(--surface-hover); }
     .tile-icon { font-size: 2.2rem; margin-bottom: 8px; }
     .tile-title { font-size: 1.1rem; font-weight: 700; }
@@ -35,6 +35,14 @@
     .tile-live-label { font-size: 0.72rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tile-live-track { width: 100%; height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid var(--border); }
     .tile-live-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.5s linear, background-color 0.5s linear; }
+
+    /* Vocht dag + 48u progress in de tegel */
+    .vocht-bars { width: 100%; margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .vocht-row { text-align: left; }
+    .vocht-meta { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
+    .vocht-meta strong { color: var(--text); font-weight: 700; }
+    .vocht-track { width: 100%; height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .vocht-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.4s ease, background-color 0.4s ease; }
 
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-top: 16px; }
     input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 1rem; margin-top: 8px; }
@@ -67,10 +75,20 @@
         </div>
       </a>
 
-      <a class="tile" href="./vocht.html">
+      <a class="tile" id="tileVocht" href="./vocht.html">
         <div class="tile-icon">💧</div>
         <div class="tile-title">Vochtinname</div>
         <div class="tile-sub" id="subVocht">0 / 1000 ml vandaag</div>
+        <div class="vocht-bars">
+          <div class="vocht-row">
+            <div class="vocht-meta"><span>Dag</span><strong id="vochtDayTxt">0/1000</strong></div>
+            <div class="vocht-track"><div class="vocht-fill" id="vochtDayFill"></div></div>
+          </div>
+          <div class="vocht-row">
+            <div class="vocht-meta"><span>48u</span><strong id="vocht48Txt">0/2000</strong></div>
+            <div class="vocht-track"><div class="vocht-fill" id="vocht48Fill"></div></div>
+          </div>
+        </div>
       </a>
 
       <a class="tile" id="tileVervoer" href="./vervoer.html">
@@ -166,6 +184,11 @@
     };
     window.doLogout = () => signOut(auth);
 
+    function localTodayIso(nowMs = Date.now()) {
+      const n = new Date(nowMs);
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    }
+
     function addDaysIso(isoDate, days) {
       const [y, m, d] = isoDate.split('-').map(Number);
       const dt = new Date(y, m - 1, d + days);
@@ -192,6 +215,44 @@
       const clamped = Math.min(100, Math.max(0, pct));
       const hue = Math.round((clamped / 100) * 125); // 0 = rood, 62 = geel, 125 = groen
       return `hsl(${hue}, 82%, 48%)`;
+    }
+
+    function fluidProgressColor(ratio) {
+      if (ratio >= 1) return 'var(--red)';
+      if (ratio >= 0.85) return 'var(--orange)';
+      return 'var(--green)';
+    }
+
+    function renderVochtTileProgress(s, nowMs) {
+      const limitDay = Number(s.dialyse?.instellingen?.fluidLimit) || 1000;
+      const limit48 = limitDay * 2;
+      const now = new Date(nowMs);
+      const startTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+      const cutoff48Ms = nowMs - 48 * 3600 * 1000;
+
+      let sumDay = 0;
+      let sum48 = 0;
+      for (const l of (s.vocht?.logs || [])) {
+        const ms = Date.parse(l.ts);
+        const ml = Number(l.ml) || 0;
+        if (!Number.isFinite(ms)) continue;
+        if (ms >= startTodayMs) sumDay += ml;
+        if (ms >= cutoff48Ms) sum48 += ml;
+      }
+
+      document.getElementById('subVocht').textContent = `${sumDay} / ${limitDay} ml · 48u: ${sum48}/${limit48}`;
+      document.getElementById('vochtDayTxt').textContent = `${sumDay}/${limitDay}`;
+      document.getElementById('vocht48Txt').textContent = `${sum48}/${limit48}`;
+
+      const dayRatio = limitDay > 0 ? sumDay / limitDay : 0;
+      const r48Ratio = limit48 > 0 ? sum48 / limit48 : 0;
+
+      const dayFill = document.getElementById('vochtDayFill');
+      const f48Fill = document.getElementById('vocht48Fill');
+      dayFill.style.width = `${Math.min(100, Math.max(0, dayRatio * 100))}%`;
+      dayFill.style.backgroundColor = fluidProgressColor(dayRatio);
+      f48Fill.style.width = `${Math.min(100, Math.max(0, r48Ratio * 100))}%`;
+      f48Fill.style.backgroundColor = fluidProgressColor(r48Ratio);
     }
 
     function renderDialyseTileCountdown(s, now) {
@@ -251,25 +312,54 @@
       }
     }
 
-    function pickActiveRide(rides, now) {
-      if (!Array.isArray(rides) || !rides.length) return null;
-      // Kies bij voorkeur een rit die nu bezig is, anders de eerstkomende
-      let upcoming = null;
-      for (const r of rides) {
-        if (!r || !r.startTijd) continue;
-        const sDate = r.startDatum || r.afspraakDatum;
-        const startMs = parseLocalMs(sDate, r.startTijd);
-        if (startMs == null) continue;
+    function rideScheduleMs(r) {
+      const date = r?.afspraakDatum || r?.startDatum || '9999-12-31';
+      const time = r?.afspraakTijd || r?.startTijd || '23:59';
+      return parseLocalMs(date, time) ?? Number.MAX_SAFE_INTEGER;
+    }
+
+    function pickVervoerRideInLine(vervoer, now) {
+      const todayIso = localTodayIso(now);
+      const active = Array.isArray(vervoer?.actief) ? vervoer.actief : [];
+      const planned = Array.isArray(vervoer?.gepland) ? vervoer.gepland : [];
+
+      const toCandidate = (r, source) => {
+        if (!r) return null;
+        const sDate = r.startDatum || r.afspraakDatum || todayIso;
+        const sTime = r.startTijd || r.afspraakTijd || '';
+        const startMs = sTime ? parseLocalMs(sDate, sTime) : null;
         const eDate = r.stopDatum || sDate;
         const stopMs = r.stopTijd ? parseLocalMs(eDate, r.stopTijd) : null;
-        if (now >= startMs && (stopMs == null || now <= stopMs)) {
-          return { r, startMs, stopMs };
-        }
-        if (now < startMs && (!upcoming || startMs < upcoming.startMs)) {
-          upcoming = { r, startMs, stopMs };
-        }
+        const isToday = (r.afspraakDatum === todayIso) || (sDate === todayIso);
+        return { r, source, sDate, sTime, startMs, stopMs, isToday, orderMs: rideScheduleMs(r) };
+      };
+
+      const activeCands = active.map((r) => toCandidate(r, 'actief')).filter(Boolean);
+      const plannedCands = planned.map((r) => toCandidate(r, 'gepland')).filter(Boolean);
+
+      const runningToday = activeCands
+        .filter((c) => c.isToday && c.startMs != null && now >= c.startMs && (c.stopMs == null || now <= c.stopMs))
+        .sort((a, b) => a.orderMs - b.orderMs);
+      if (runningToday.length) return { ...runningToday[0], state: 'running' };
+
+      const upcomingToday = [...activeCands, ...plannedCands]
+        .filter((c) => c.isToday && (c.startMs == null || now < c.startMs || (c.stopMs != null && now <= c.stopMs)))
+        .sort((a, b) => a.orderMs - b.orderMs);
+      if (upcomingToday.length) {
+        const next = upcomingToday[0];
+        return { ...next, state: next.startMs != null && now >= next.startMs ? 'running' : 'upcoming' };
       }
-      return upcoming;
+
+      const futureLine = [...activeCands, ...plannedCands]
+        .filter((c) => c.orderMs >= now || (c.stopMs != null && now <= c.stopMs))
+        .sort((a, b) => a.orderMs - b.orderMs);
+      if (futureLine.length) {
+        const next = futureLine[0];
+        return { ...next, state: next.startMs != null && now >= next.startMs ? 'running' : 'upcoming' };
+      }
+
+      if (activeCands.length) return { ...activeCands[0], state: 'fallback' };
+      return null;
     }
 
     function renderVervoerTileTimer(s, now) {
@@ -279,25 +369,26 @@
       const fill = document.getElementById('vervoerLiveFill');
       const tile = document.getElementById('tileVervoer');
 
-      const picked = pickActiveRide(s.vervoer?.actief, now);
+      const picked = pickVervoerRideInLine(s.vervoer, now);
       if (!picked) {
         wrap.classList.remove('show');
         tile.style.borderColor = '';
         return;
       }
 
-      const { r, startMs, stopMs } = picked;
+      const { r, sDate, sTime, startMs, stopMs, isToday } = picked;
       const route = `${r.van || '—'} → ${r.naar || '—'}`;
+      const datePrefix = isToday ? '' : `${sDate.slice(5)} `;
       wrap.classList.add('show');
 
-      if (now < startMs) {
+      if (startMs != null && now < startMs) {
         clock.textContent = fmtHms(startMs - now);
         clock.style.color = 'var(--accent)';
-        label.textContent = `Start om ${r.startTijd} · ${route}`;
+        label.textContent = `Start ${datePrefix}${sTime} · ${route}`;
         fill.style.width = '0%';
         fill.style.backgroundColor = 'var(--accent)';
         tile.style.borderColor = 'var(--border)';
-      } else {
+      } else if (startMs != null) {
         const elapsed = now - startMs;
         clock.textContent = fmtHms(elapsed);
         if (stopMs != null && stopMs > startMs) {
@@ -310,11 +401,18 @@
           tile.style.borderColor = color;
         } else {
           clock.style.color = 'var(--orange)';
-          label.textContent = `${route} · sinds ${r.startTijd}`;
+          label.textContent = `${route} · sinds ${sTime}`;
           fill.style.width = '100%';
           fill.style.backgroundColor = 'var(--orange)';
           tile.style.borderColor = 'var(--orange)';
         }
+      } else {
+        clock.textContent = sTime || '--:--';
+        clock.style.color = 'var(--accent)';
+        label.textContent = `${datePrefix}${route}`;
+        fill.style.width = '0%';
+        fill.style.backgroundColor = 'var(--accent)';
+        tile.style.borderColor = 'var(--border)';
       }
     }
 
@@ -323,6 +421,7 @@
       const now = Date.now();
       renderDialyseTileCountdown(s, now);
       renderVervoerTileTimer(s, now);
+      renderVochtTileProgress(s, now);
     }
 
     function renderCounts() {
@@ -330,15 +429,6 @@
       const count = (s.dialyse?.regels || []).length;
       const dry = s.dialyse?.instellingen?.droogGewicht ?? 109;
       document.getElementById('subDialyse').textContent = `${count} regels · droog ${dry} kg`;
-
-      const limit24 = Number(s.dialyse?.instellingen?.fluidLimit) || 1000;
-      const now = new Date();
-      const startTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
-      const sum24 = (s.vocht?.logs || []).reduce((acc, l) => {
-        const ms = Date.parse(l.ts);
-        return (Number.isFinite(ms) && ms >= startTodayMs) ? acc + (Number(l.ml) || 0) : acc;
-      }, 0);
-      document.getElementById('subVocht').textContent = `${sum24} / ${limit24} ml vandaag`;
 
       const actR = (s.vervoer?.actief || []).length;
       const planR = (s.vervoer?.gepland || []).length;

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Habits &amp; Klussen – L. Wagt OS</title>
+  <meta name="theme-color" content="#161b22" />
+  <style>
+    :root {
+      --bg: #0d1117; --surface: #161b22; --surface-hover: #21262d; --border: #30363d;
+      --text: #e6edf3; --muted: #8b949e; --accent: #2f81f7; --green: #238636; --orange: #d29922; --red: #da3633;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
+    .left { display: flex; align-items: center; gap: 10px; }
+    .btn { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); padding: 9px 13px; border-radius: 10px; font-weight: 600; text-decoration: none; cursor: pointer; font-size: 0.92rem; }
+    .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-orange { background: var(--orange); border-color: var(--orange); color: #000; }
+    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.85rem; }
+    .tabs { display: flex; gap: 6px; padding: 10px 16px; overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .tab { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 9px; padding: 9px 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    main { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .date-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .date-bar input[type="date"] { width: auto; margin: 0; }
+    .progress-track { width: 100%; height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; width: 0%; background: var(--green); border-radius: 999px; transition: width 0.3s ease; }
+    .cat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .chip { background: var(--surface); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 7px 14px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+    .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .habit-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); border-left-width: 5px; margin-bottom: 10px; flex-wrap: wrap; }
+    .habit-item.done { border-left-color: var(--green); }
+    .habit-item.running { border-left-color: var(--accent); }
+    .habit-item.todo { border-left-color: var(--orange); }
+    .habit-item.inactive { opacity: 0.58; border-left-color: var(--muted); }
+    .habit-name { font-size: 1.05rem; font-weight: 700; }
+    .habit-meta { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+    .time-pill { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; display: inline-block; margin-top: 5px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+    input, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.98rem; margin-top: 5px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; }
+    .dot.ok { background: var(--green); }
+    .dot.busy { background: var(--orange); }
+    .msg { font-size: 0.88rem; color: var(--muted); margin-top: 8px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; background: var(--surface-hover); color: var(--muted); }
+    .badge.ok { background: var(--green); color: #fff; }
+    .badge.run { background: var(--accent); color: #fff; }
+    .badge.streak { background: rgba(210, 153, 34, 0.2); color: var(--orange); border: 1px solid var(--orange); }
+    .cat-header { font-size: 0.9rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 14px 0 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="left">
+      <a class="btn" href="./index.html">⬅ Launcher</a>
+      <strong>Habits &amp; Klussen</strong>
+    </div>
+    <div style="font-size:0.85rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
+      <span class="dot" id="syncDot"></span><span id="syncTxt">Lokaal</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-t="vandaag">✅ Vandaag</button>
+    <button class="tab" data-t="overzicht">📋 Overzicht</button>
+    <button class="tab" data-t="beheer">⚙️ Categorieën &amp; Beheer</button>
+  </nav>
+
+  <main>
+    <div class="card">
+      <div class="date-bar">
+        <div>
+          <strong id="daySummary">0 / 0 gedaan (0%)</strong>
+          <div style="font-size:0.82rem; color:var(--muted);" id="daySub">Vandaag</div>
+        </div>
+        <div class="row" style="margin:0;">
+          <input id="activeDate" type="date" onchange="renderAll()" />
+          <button type="button" class="btn btn-sm" onclick="setToday()">Vandaag</button>
+        </div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <section id="t-vandaag" class="panel">
+      <div class="cat-chips" id="catChips"></div>
+      <div id="todayList"></div>
+    </section>
+
+    <section id="t-overzicht" class="panel" style="display:none;">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Nieuwe habit / klus invoeren</h3>
+        <div class="grid">
+          <div><label>Naam</label><input id="ovNaam" type="text" placeholder="bijv. Vaatwasser uitruimen" /></div>
+          <div><label>Categorie</label><select id="ovCat"></select></div>
+          <div><label>Type</label>
+            <select id="ovType">
+              <option value="habit">Habit (dagelijks)</option>
+              <option value="klus">Klus / taak</option>
+            </select>
+          </div>
+          <div><label>Opmerking / doel</label><input id="ovNote" type="text" placeholder="bijv. 20 min wandelen" /></div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-green" onclick="addHabitFromOverview()">+ Toevoegen</button>
+        </div>
+        <div class="msg" id="msgOverview"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <strong>Alle habits &amp; klussen</strong>
+          <select id="filterStatus" onchange="renderAll()" style="width:auto; margin:0; padding:7px 11px;">
+            <option value="actief">Alleen actief</option>
+            <option value="inactief">Alleen non-actief</option>
+            <option value="alle">Alles</option>
+          </select>
+        </div>
+        <div id="overviewList"></div>
+      </div>
+    </section>
+
+    <section id="t-beheer" class="panel" style="display:none;">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Nieuwe categorie</h3>
+        <div class="row" style="margin-top:6px;">
+          <input id="newCatName" type="text" placeholder="bijv. Tuin, Administratie, Auto" style="flex:1; margin:0;" />
+          <button type="button" class="btn btn-primary" onclick="addCategory()">+ Categorie</button>
+        </div>
+        <div class="msg" id="msgCat"></div>
+        <div id="catList" style="margin-top:12px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD27wtK0_4CNYDnJ6bIYpNw2bAMR2EpCRw",
+      authDomain: "luukprof.firebaseapp.com",
+      databaseURL: "https://luukprof-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "luukprof",
+      storageBucket: "luukprof.firebasestorage.app",
+      messagingSenderId: "582237613252",
+      appId: "1:582237613252:web:a93636bac55dd5e1502d91"
+    };
+
+    const STORAGE_KEY = 'wagt_os_clean_v1';
+    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    let user = null;
+    let selectedCat = 'ALL';
+
+    const todayIso = () => {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    };
+    const addDaysIso = (isoDate, days) => {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + days);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    };
+    const nowTime = () => new Date().toTimeString().slice(0, 5);
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    function calcDurationLabel(startTijd, eindTijd) {
+      if (!startTijd || !eindTijd) return '';
+      const [sh, sm] = startTijd.split(':').map(Number);
+      const [eh, em] = eindTijd.split(':').map(Number);
+      if (![sh, sm, eh, em].every(Number.isFinite)) return '';
+      let diff = (eh * 60 + em) - (sh * 60 + sm);
+      if (diff < 0) diff += 24 * 60;
+      if (diff < 60) return `${diff} min`;
+      const h = Math.floor(diff / 60);
+      const m = diff % 60;
+      return m ? `${h}u ${m}m` : `${h}u`;
+    }
+
+    const DEFAULT_CATEGORIES = ['Huishouden & Klussen', 'Hond & Buiten', 'Gezondheid', 'Persoonlijk'];
+    const DEFAULT_ITEMS = [
+      { id: 'h_hond', naam: 'Wandelen met de hond', categorie: 'Hond & Buiten', type: 'habit', opmerking: '', actief: true },
+      { id: 'h_vaat', naam: 'Vaatwasser / aanrecht opruimen', categorie: 'Huishouden & Klussen', type: 'klus', opmerking: '', actief: true },
+      { id: 'h_was', naam: 'Was draaien of opvouwen', categorie: 'Huishouden & Klussen', type: 'klus', opmerking: '', actief: true },
+      { id: 'h_weeg', naam: 'Gewicht bijhouden', categorie: 'Gezondheid', type: 'habit', opmerking: '', actief: true }
+    ];
+
+    const isActief = (h) => h.actief !== false;
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state.habits = {
+      categories: Array.isArray(state.habits?.categories) && state.habits.categories.length ? state.habits.categories : [...DEFAULT_CATEGORIES],
+      items: Array.isArray(state.habits?.items) ? state.habits.items : [...DEFAULT_ITEMS],
+      logs: state.habits?.logs || {},
+      ...(state.habits || {})
+    };
+    if (!Array.isArray(state.habits.categories) || !state.habits.categories.length) {
+      state.habits.categories = [...DEFAULT_CATEGORIES];
+    }
+    if (!Array.isArray(state.habits.items)) state.habits.items = [...DEFAULT_ITEMS];
+
+    function setSync(mode, txt) {
+      syncDot.className = mode === 'ok' ? 'dot ok' : (mode === 'busy' ? 'dot busy' : 'dot');
+      syncTxt.textContent = txt;
+    }
+
+    async function pushRemote() {
+      if (!user) return;
+      setSync('busy', 'Opslaan...');
+      const token = await user.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${user.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+      setSync(res.ok ? 'ok' : 'err', res.ok ? 'Gesynct' : 'Fout');
+    }
+
+    function saveAll() {
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+      pushRemote().catch(() => setSync('err', 'Fout'));
+    }
+
+    function openTab(name) {
+      document.querySelectorAll('#tabs .tab').forEach((b) => b.classList.toggle('active', b.dataset.t === name));
+      document.querySelectorAll('main > .panel').forEach((p) => { p.style.display = p.id === 't-' + name ? 'block' : 'none'; });
+    }
+    document.querySelectorAll('#tabs .tab').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t)));
+
+    window.setToday = () => {
+      activeDate.value = todayIso();
+      renderAll();
+    };
+
+    window.selectCategory = (cat) => {
+      selectedCat = cat;
+      renderAll();
+    };
+
+    function calcStreak(id, refDate) {
+      let streak = 0;
+      let cursor = refDate;
+      for (let i = 0; i < 365; i++) {
+        if (state.habits.logs?.[cursor]?.[id]?.done) {
+          streak++;
+          cursor = addDaysIso(cursor, -1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    window.startHabit = (id) => {
+      const d = activeDate.value || todayIso();
+      if (!state.habits.logs[d]) state.habits.logs[d] = {};
+      const cur = state.habits.logs[d][id] || {};
+      state.habits.logs[d][id] = {
+        ...cur,
+        startTijd: nowTime(),
+        eindTijd: '',
+        done: false
+      };
+      saveAll();
+    };
+
+    window.completeHabit = (id) => {
+      const d = activeDate.value || todayIso();
+      if (!state.habits.logs[d]) state.habits.logs[d] = {};
+      const cur = state.habits.logs[d][id] || {};
+      const now = nowTime();
+      state.habits.logs[d][id] = {
+        ...cur,
+        startTijd: cur.startTijd || now,
+        eindTijd: now,
+        tijd: now,
+        done: true
+      };
+      saveAll();
+    };
+
+    window.resetHabit = (id) => {
+      const d = activeDate.value || todayIso();
+      if (!state.habits.logs[d]) state.habits.logs[d] = {};
+      state.habits.logs[d][id] = { done: false, startTijd: '', eindTijd: '', tijd: '' };
+      saveAll();
+    };
+
+    window.toggleActive = (id) => {
+      const item = state.habits.items.find((h) => h.id === id);
+      if (!item) return;
+      item.actief = !isActief(item);
+      saveAll();
+    };
+
+    window.delHabit = (id) => {
+      if (!confirm('Item verwijderen?')) return;
+      state.habits.items = state.habits.items.filter((h) => h.id !== id);
+      saveAll();
+    };
+
+    window.addHabitFromOverview = () => {
+      const naam = ovNaam.value.trim();
+      if (!naam) { msgOverview.textContent = 'Vul een naam in.'; return; }
+      const categorie = ovCat.value || state.habits.categories[0] || 'Algemeen';
+      state.habits.items.push({
+        id: 'hab_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        naam,
+        categorie,
+        type: ovType.value || 'habit',
+        opmerking: ovNote.value.trim(),
+        actief: true
+      });
+      ovNaam.value = '';
+      ovNote.value = '';
+      msgOverview.textContent = 'Toegevoegd en op Actief gezet.';
+      saveAll();
+    };
+
+    window.addCategory = () => {
+      const name = newCatName.value.trim();
+      if (!name) { msgCat.textContent = 'Vul een categorienaam in.'; return; }
+      if (state.habits.categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+        msgCat.textContent = 'Deze categorie bestaat al.';
+        return;
+      }
+      state.habits.categories.push(name);
+      newCatName.value = '';
+      msgCat.textContent = `Categorie "${name}" toegevoegd.`;
+      saveAll();
+    };
+
+    window.delCategory = (cat) => {
+      if (!confirm(`Categorie "${cat}" verwijderen? Bestaande items blijven behouden.`)) return;
+      state.habits.categories = state.habits.categories.filter((c) => c !== cat);
+      if (selectedCat === cat) selectedCat = 'ALL';
+      saveAll();
+    };
+
+    function formatTimeLine(st) {
+      const start = st?.startTijd || '';
+      const end = st?.eindTijd || st?.tijd || '';
+      if (!start && !end) return 'Nog niet gestart';
+      const dur = st?.done && start && end ? ` · ${calcDurationLabel(start, end)}` : '';
+      return `Begin: ${start || '—'} · Voldaan: ${st?.done ? (end || '—') : '—'}${dur}`;
+    }
+
+    function renderAll() {
+      const d = activeDate.value || todayIso();
+      const dayLog = state.habits.logs[d] || {};
+      const cats = state.habits.categories || [];
+      const items = state.habits.items || [];
+      const activeItems = items.filter(isActief);
+      const doneCount = activeItems.filter((h) => dayLog[h.id]?.done).length;
+      const pct = activeItems.length ? Math.round((doneCount / activeItems.length) * 100) : 0;
+
+      daySummary.textContent = `${doneCount} / ${activeItems.length} gedaan (${pct}%)`;
+      daySub.textContent = d === todayIso() ? `Vandaag (${d})` : `Datum: ${d}`;
+      progressFill.style.width = `${pct}%`;
+
+      const prevCat = ovCat.value;
+      ovCat.innerHTML = cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (cats.includes(prevCat)) ovCat.value = prevCat;
+
+      catChips.innerHTML =
+        `<button type="button" class="chip ${selectedCat === 'ALL' ? 'active' : ''}" onclick="selectCategory('ALL')">Alles</button>` +
+        cats.map((c) => `<button type="button" class="chip ${selectedCat === c ? 'active' : ''}" onclick="selectCategory('${esc(c).replace(/'/g, '&#39;')}')">${esc(c)}</button>`).join('');
+
+      const visible = activeItems.filter((h) => selectedCat === 'ALL' || h.categorie === selectedCat);
+      if (!visible.length) {
+        todayList.innerHTML = '<div class="card msg">Geen actieve habits of klussen in deze categorie.</div>';
+      } else {
+        const grouped = {};
+        for (const h of visible) {
+          const k = h.categorie || 'Overig';
+          if (!grouped[k]) grouped[k] = [];
+          grouped[k].push(h);
+        }
+        todayList.innerHTML = Object.entries(grouped).map(([cat, list]) => `
+          <div class="cat-header">${esc(cat)}</div>
+          ${list.map((h) => {
+            const st = dayLog[h.id] || {};
+            const done = !!st.done;
+            const running = !done && !!st.startTijd;
+            const cls = done ? 'done' : (running ? 'running' : 'todo');
+            const streak = h.type === 'habit' ? calcStreak(h.id, d) : 0;
+            return `
+              <div class="habit-item ${cls}">
+                <div>
+                  <div class="habit-name">
+                    ${esc(h.naam)}
+                    <span class="badge">${h.type === 'klus' ? 'Klus' : 'Habit'}</span>
+                    ${done ? '<span class="badge ok">Voldaan</span>' : (running ? '<span class="badge run">Bezig</span>' : '')}
+                    ${streak > 0 ? `<span class="badge streak">🔥 ${streak}d</span>` : ''}
+                  </div>
+                  <div class="habit-meta">${h.opmerking ? esc(h.opmerking) : ''}</div>
+                  <div class="time-pill">${esc(formatTimeLine(st))}</div>
+                </div>
+                <div class="row" style="margin:0;">
+                  <button type="button" class="btn btn-sm btn-primary" onclick="startHabit('${esc(h.id)}')">▶ Start</button>
+                  <button type="button" class="btn btn-sm ${done ? 'btn-green' : 'btn-orange'}" onclick="completeHabit('${esc(h.id)}')">✔ Voldaan</button>
+                  ${(st.startTijd || done) ? `<button type="button" class="btn btn-sm" onclick="resetHabit('${esc(h.id)}')">↺ Reset</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `).join('');
+      }
+
+      const fStatus = filterStatus.value || 'actief';
+      const ovItems = items.filter((h) => {
+        if (fStatus === 'actief') return isActief(h);
+        if (fStatus === 'inactief') return !isActief(h);
+        return true;
+      });
+      overviewList.innerHTML = ovItems.length
+        ? ovItems.map((h) => {
+            const act = isActief(h);
+            const st = dayLog[h.id] || {};
+            return `
+              <div class="habit-item ${act ? 'done' : 'inactive'}" style="margin-bottom:8px;">
+                <div>
+                  <div class="habit-name">
+                    ${esc(h.naam)}
+                    <span class="badge">${esc(h.categorie || 'Overig')}</span>
+                    <span class="badge ${act ? 'ok' : ''}">${act ? 'Actief' : 'Non-actief'}</span>
+                  </div>
+                  <div class="habit-meta">${h.type === 'klus' ? 'Klus' : 'Habit'}${h.opmerking ? ' · ' + esc(h.opmerking) : ''}</div>
+                  <div class="time-pill">${esc(formatTimeLine(st))}</div>
+                </div>
+                <div class="row" style="margin:0;">
+                  <button type="button" class="btn btn-sm ${act ? '' : 'btn-green'}" onclick="toggleActive('${esc(h.id)}')">
+                    ${act ? 'Non-actief' : 'Actief'}
+                  </button>
+                  <button type="button" class="btn btn-sm btn-red" onclick="delHabit('${esc(h.id)}')">Verwijderen</button>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : '<div class="msg">Geen items voor dit filter.</div>';
+
+      catList.innerHTML = cats.map((c) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
+          <strong>${esc(c)}</strong>
+          <button type="button" class="btn btn-sm btn-red" onclick="delCategory('${esc(c).replace(/'/g, '&#39;')}')">Verwijderen</button>
+        </div>
+      `).join('');
+    }
+
+    onAuthStateChanged(auth, async (u) => {
+      user = u;
+      if (!u) return;
+      const token = await u.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${u.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Number(data.updatedAt || 0) >= Number(state.updatedAt || 0)) {
+          state = {
+            ...data,
+            habits: {
+              categories: Array.isArray(data.habits?.categories) && data.habits.categories.length ? data.habits.categories : [...DEFAULT_CATEGORIES],
+              items: Array.isArray(data.habits?.items) ? data.habits.items : [...DEFAULT_ITEMS],
+              logs: data.habits?.logs || {}
+            }
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+        }
+        setSync('ok', 'Gesynct');
+      }
+    });
+
+    activeDate.value = todayIso();
+    renderAll();
+  </script>
+</body>
+</html>

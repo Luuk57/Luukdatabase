@@ -56,6 +56,11 @@
         <div class="tile-title">Vochtinname</div>
         <div class="tile-sub" id="subVocht">0 / 1000 ml vandaag</div>
       </a>
+      <a class="tile" href="./vervoer.html">
+        <div class="tile-icon">🚕</div>
+        <div class="tile-title">Vervoer</div>
+        <div class="tile-sub" id="subVervoer">0 actief · 0 gepland</div>
+      </a>
       <div class="tile" onclick="toggleLogin()">
         <div class="tile-icon">🔐</div>
         <div class="tile-title">Login &amp; DB</div>
@@ -152,6 +157,10 @@
         return (Number.isFinite(ms) && ms >= startTodayMs) ? acc + (Number(l.ml) || 0) : acc;
       }, 0);
       document.getElementById('subVocht').textContent = `${sum24} / ${limit24} ml vandaag`;
+
+      const actR = (s.vervoer?.actief || []).length;
+      const planR = (s.vervoer?.gepland || []).length;
+      document.getElementById('subVervoer').textContent = `${actR} actief · ${planR} gepland`;
     }
 
     window.pullData = async () => {

@@ -4,6 +4,7 @@ const ASSETS = [
   './index.html',
   './dialyse.html',
   './vocht.html',
+  './vervoer.html',
   './manifest.json'
 ];
 

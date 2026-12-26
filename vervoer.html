@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Vervoer – L. Wagt OS</title>
+  <meta name="theme-color" content="#161b22" />
+  <style>
+    :root {
+      --bg: #0d1117; --surface: #161b22; --surface-hover: #21262d; --border: #30363d;
+      --text: #e6edf3; --muted: #8b949e; --accent: #2f81f7; --green: #238636; --orange: #d29922; --red: #da3633;
+      --private-bg: rgba(210, 153, 34, 0.14); --private-border: #d29922;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
+    .left { display: flex; align-items: center; gap: 10px; }
+    .btn { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); padding: 9px 13px; border-radius: 10px; font-weight: 600; text-decoration: none; cursor: pointer; font-size: 0.95rem; }
+    .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-orange { background: var(--orange); border-color: var(--orange); color: #000; }
+    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.85rem; }
+    .tabs { display: flex; gap: 6px; padding: 10px 16px; overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .tab { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 9px; padding: 9px 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .card.private-ride { background: var(--private-bg); border-color: var(--private-border); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+    input, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 11px; font-size: 1rem; margin-top: 5px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+    .msg { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; }
+    .dot.ok { background: var(--green); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: var(--bg); border: 1px solid var(--border); }
+    .badge.private { background: var(--orange); color: #000; border-color: var(--orange); }
+    .meta { font-size: 0.9rem; line-height: 1.55; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="left">
+      <a class="btn" href="./index.html">⬅ Launcher</a>
+      <strong>Vervoer</strong>
+    </div>
+    <div style="font-size:0.85rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
+      <span class="dot" id="syncDot"></span><span id="syncTxt">Lokaal</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-t="planning">🗓️ Planning</button>
+    <button class="tab" data-t="actief">🚕 Actieve Rit(ten)</button>
+    <button class="tab" data-t="overzicht">📋 Overzicht</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: PLANNING -->
+    <section id="t-planning" class="card panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0;" id="formTitle">Nieuwe rit plannen</h3>
+        <button type="button" class="btn btn-sm" id="btnCancelEdit" style="display:none;" onclick="cancelEdit()">Annuleren</button>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label>Soort</label>
+          <select id="soort" onchange="applySoortDefaults()">
+            <option value="Prive">Prive</option>
+            <option value="Comtax">Comtax</option>
+            <option value="Bluecab">Bluecab</option>
+            <option value="Anders">Anders</option>
+          </select>
+        </div>
+        <div>
+          <label>Heen / Retour</label>
+          <select id="heenRetour">
+            <option value="Heen">Heen</option>
+            <option value="Retour">Retour</option>
+            <option value="Heen & Retour">Heen &amp; Retour</option>
+          </select>
+        </div>
+        <div><label>Afspraak datum</label><input id="afspraakDatum" type="date" /></div>
+        <div><label>Afspraak tijd</label><input id="afspraakTijd" type="time" /></div>
+        <div><label>Start datum</label><input id="startDatum" type="date" /></div>
+        <div><label>Start tijd</label><input id="startTijd" type="time" /></div>
+        <div><label>Stop datum</label><input id="stopDatum" type="date" /></div>
+        <div><label>Stop tijd</label><input id="stopTijd" type="time" /></div>
+        <div><label>Van</label><input id="van" type="text" list="locList" placeholder="Bijv. Thuis / Stadskanaal" /></div>
+        <div><label>Naar</label><input id="naar" type="text" list="locList" placeholder="Bijv. Dialysecentrum / Emmen" /></div>
+        <div><label>Chauffeur</label><input id="chauffeur" type="text" list="driverList" placeholder="Luuk / Jenny / ..." /></div>
+        <div><label>Bedrijf</label><input id="bedrijf" type="text" list="companyList" placeholder="Prive / Comtax / Bluecab" /></div>
+      </div>
+
+      <datalist id="locList"></datalist>
+      <datalist id="driverList"></datalist>
+      <datalist id="companyList"></datalist>
+
+      <div class="row">
+        <button type="button" class="btn btn-primary" onclick="savePlanned(false)">Opslaan in Planning</button>
+        <button type="button" class="btn btn-green" onclick="savePlanned(true)">Direct starten (Actief)</button>
+        <button type="button" class="btn" onclick="swapVanNaar()">⇄ Van / Naar wisselen</button>
+      </div>
+      <div class="msg" id="msgPlan"></div>
+    </section>
+
+    <!-- TAB 2: ACTIEVE RIT(TEN) -->
+    <section id="t-actief" class="panel" style="display:none;">
+      <div id="activeList"></div>
+    </section>
+
+    <!-- TAB 3: OVERZICHT -->
+    <section id="t-overzicht" class="panel" style="display:none;">
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <strong>Geplande &amp; voltooide ritten</strong>
+        <div class="row" style="margin:0;">
+          <select id="filterSoort" onchange="renderAll()" style="width:auto; margin:0; padding:8px 12px;">
+            <option value="ALL">Alle soorten</option>
+            <option value="Prive">Prive</option>
+            <option value="Comtax">Comtax</option>
+            <option value="Bluecab">Bluecab</option>
+            <option value="Anders">Anders</option>
+          </select>
+        </div>
+      </div>
+      <div id="plannedList"></div>
+      <div id="historyList"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD27wtK0_4CNYDnJ6bIYpNw2bAMR2EpCRw",
+      authDomain: "luukprof.firebaseapp.com",
+      databaseURL: "https://luukprof-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "luukprof",
+      storageBucket: "luukprof.firebasestorage.app",
+      messagingSenderId: "582237613252",
+      appId: "1:582237613252:web:a93636bac55dd5e1502d91"
+    };
+
+    const STORAGE_KEY = 'wagt_os_clean_v1';
+    const today = () => new Date().toISOString().slice(0, 10);
+    const nowTime = () => new Date().toTimeString().slice(0, 5);
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state.vervoer = {
+      gepland: [],
+      actief: [],
+      geschiedenis: [],
+      locaties: ['Thuis', 'Dialysecentrum', 'Emmen', 'Stadskanaal'],
+      chauffeurs: ['Luuk', 'Jenny'],
+      bedrijven: ['Prive', 'Comtax', 'Bluecab'],
+      ...(state.vervoer || {})
+    };
+
+    let editTarget = null; // { bucket: 'gepland'|'actief'|'geschiedenis', index: number }
+
+    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    let user = null;
+
+    function isPrivateRide(r) {
+      const s = String(r?.soort || '').toLowerCase();
+      const c = String(r?.chauffeur || '').toLowerCase();
+      return s === 'prive' || s === 'privé' || c === 'luuk' || c === 'jenny';
+    }
+
+    function saveAll() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+      pushRemote().catch(() => {});
+    }
+
+    async function pushRemote() {
+      if (!user) return;
+      const token = await user.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${user.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+      syncDot.className = res.ok ? 'dot ok' : 'dot';
+      syncTxt.textContent = res.ok ? 'Gesynct' : 'Fout';
+    }
+
+    function openTab(name) {
+      document.querySelectorAll('#tabs .tab').forEach((b) => b.classList.toggle('active', b.dataset.t === name));
+      document.querySelectorAll('main > .panel').forEach((p) => { p.style.display = p.id === 't-' + name ? 'block' : 'none'; });
+    }
+    document.querySelectorAll('#tabs .tab').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.t)));
+
+    window.applySoortDefaults = () => {
+      const s = soort.value;
+      if (!bedrijf.value.trim() && (s === 'Prive' || s === 'Comtax' || s === 'Bluecab')) {
+        bedrijf.value = s;
+      }
+    };
+
+    window.swapVanNaar = () => {
+      const tmp = van.value;
+      van.value = naar.value;
+      naar.value = tmp;
+    };
+
+    function learnValue(arr, val) {
+      const v = String(val || '').trim();
+      if (v && !arr.some((x) => x.toLowerCase() === v.toLowerCase())) arr.push(v);
+    }
+
+    function readForm(existingId = null) {
+      const rec = {
+        id: existingId || (Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        soort: soort.value,
+        heenRetour: heenRetour.value,
+        afspraakDatum: afspraakDatum.value || today(),
+        afspraakTijd: afspraakTijd.value || '',
+        startDatum: startDatum.value || '',
+        startTijd: startTijd.value || '',
+        stopDatum: stopDatum.value || '',
+        stopTijd: stopTijd.value || '',
+        van: van.value.trim(),
+        naar: naar.value.trim(),
+        chauffeur: chauffeur.value.trim(),
+        bedrijf: bedrijf.value.trim()
+      };
+      learnValue(state.vervoer.locaties, rec.van);
+      learnValue(state.vervoer.locaties, rec.naar);
+      learnValue(state.vervoer.chauffeurs, rec.chauffeur);
+      learnValue(state.vervoer.bedrijven, rec.bedrijf);
+      return rec;
+    }
+
+    function clearForm() {
+      editTarget = null;
+      formTitle.textContent = 'Nieuwe rit plannen';
+      btnCancelEdit.style.display = 'none';
+      soort.value = 'Comtax';
+      heenRetour.value = 'Heen';
+      afspraakDatum.value = today();
+      afspraakTijd.value = '';
+      startDatum.value = '';
+      startTijd.value = '';
+      stopDatum.value = '';
+      stopTijd.value = '';
+      van.value = '';
+      naar.value = '';
+      chauffeur.value = '';
+      bedrijf.value = 'Comtax';
+    }
+
+    window.cancelEdit = () => { clearForm(); msgPlan.textContent = ''; };
+
+    window.savePlanned = (startNow) => {
+      const existing = editTarget ? state.vervoer[editTarget.bucket][editTarget.index] : null;
+      const rec = readForm(existing?.id || null);
+
+      if (editTarget) {
+        state.vervoer[editTarget.bucket].splice(editTarget.index, 1);
+        editTarget = null;
+      }
+
+      if (startNow) {
+        if (!rec.startDatum) rec.startDatum = today();
+        if (!rec.startTijd) rec.startTijd = nowTime();
+        state.vervoer.actief.unshift(rec);
+        clearForm();
+        saveAll();
+        openTab('actief');
+      } else {
+        state.vervoer.gepland.unshift(rec);
+        clearForm();
+        msgPlan.textContent = 'Rit opgeslagen in Planning.';
+        saveAll();
+      }
+    };
+
+    window.startRide = (bucket, idx) => {
+      const [rec] = state.vervoer[bucket].splice(idx, 1);
+      if (!rec) return;
+      rec.startDatum = rec.startDatum || today();
+      rec.startTijd = rec.startTijd || nowTime();
+      state.vervoer.actief.unshift(rec);
+      saveAll();
+      openTab('actief');
+    };
+
+    window.stopRide = (idx) => {
+      const [rec] = state.vervoer.actief.splice(idx, 1);
+      if (!rec) return;
+      rec.stopDatum = rec.stopDatum || today();
+      rec.stopTijd = rec.stopTijd || nowTime();
+      state.vervoer.geschiedenis.unshift(rec);
+      saveAll();
+      openTab('overzicht');
+    };
+
+    window.createReturn = (bucket, idx) => {
+      const src = state.vervoer[bucket][idx];
+      if (!src) return;
+      state.vervoer.gepland.unshift({
+        id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        soort: src.soort,
+        heenRetour: 'Retour',
+        afspraakDatum: src.afspraakDatum || today(),
+        afspraakTijd: '',
+        startDatum: '',
+        startTijd: '',
+        stopDatum: '',
+        stopTijd: '',
+        van: src.naar,
+        naar: src.van,
+        chauffeur: src.chauffeur,
+        bedrijf: src.bedrijf
+      });
+      saveAll();
+      openTab('overzicht');
+    };
+
+    window.editRide = (bucket, idx) => {
+      const r = state.vervoer[bucket][idx];
+      if (!r) return;
+      editTarget = { bucket, index: idx };
+      formTitle.textContent = 'Rit bewerken';
+      btnCancelEdit.style.display = 'inline-block';
+      soort.value = r.soort || 'Comtax';
+      heenRetour.value = r.heenRetour || 'Heen';
+      afspraakDatum.value = r.afspraakDatum || '';
+      afspraakTijd.value = r.afspraakTijd || '';
+      startDatum.value = r.startDatum || '';
+      startTijd.value = r.startTijd || '';
+      stopDatum.value = r.stopDatum || '';
+      stopTijd.value = r.stopTijd || '';
+      van.value = r.van || '';
+      naar.value = r.naar || '';
+      chauffeur.value = r.chauffeur || '';
+      bedrijf.value = r.bedrijf || '';
+      openTab('planning');
+    };
+
+    window.deleteRide = (bucket, idx) => {
+      if (!confirm('Rit verwijderen?')) return;
+      state.vervoer[bucket].splice(idx, 1);
+      saveAll();
+    };
+
+    function renderRideCard(r, bucket, idx, mode) {
+      const priv = isPrivateRide(r);
+      return `
+        <div class="card ${priv ? 'private-ride' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong>${esc(r.van || '—')} → ${esc(r.naar || '—')}</strong>
+              <span class="badge ${priv ? 'private' : ''}">${esc(r.soort || '—')}</span>
+              <span class="badge">${esc(r.heenRetour || 'Heen')}</span>
+            </div>
+            <div class="row" style="margin:0;">
+              ${mode === 'planned' ? `<button class="btn btn-sm btn-green" onclick="startRide('${bucket}',${idx})">▶ Starten</button>` : ''}
+              ${mode === 'active' ? `<button class="btn btn-sm btn-orange" onclick="stopRide(${idx})">⏹ Stoppen</button>` : ''}
+              <button class="btn btn-sm" onclick="createReturn('${bucket}',${idx})">↩ Retour</button>
+              <button class="btn btn-sm btn-primary" onclick="editRide('${bucket}',${idx})">✏️ Bewerken</button>
+              <button class="btn btn-sm btn-red" onclick="deleteRide('${bucket}',${idx})">✕</button>
+            </div>
+          </div>
+          <div class="meta">
+            Afspraak: ${esc(r.afspraakDatum||'—')} ${esc(r.afspraakTijd||'')} | Start: ${esc(r.startDatum||'—')} ${esc(r.startTijd||'')} | Stop: ${esc(r.stopDatum||'—')} ${esc(r.stopTijd||'')}<br>
+            Chauffeur: ${esc(r.chauffeur||'—')} | Bedrijf: ${esc(r.bedrijf||'—')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const fillList = (el, arr) => { el.innerHTML = (arr || []).map((v) => `<option value="${esc(v)}"></option>`).join(''); };
+      fillList(locList, state.vervoer.locaties);
+      fillList(driverList, state.vervoer.chauffeurs);
+      fillList(companyList, state.vervoer.bedrijven);
+
+      const filter = filterSoort.value;
+      const match = (r) => filter === 'ALL' || r.soort === filter;
+
+      const active = (state.vervoer.actief || []).filter(match);
+      activeList.innerHTML = active.length
+        ? active.map((r, i) => renderRideCard(r, 'actief', i, 'active')).join('')
+        : '<div class="card msg">Geen actieve ritten.</div>';
+
+      const planned = (state.vervoer.gepland || []).filter(match);
+      plannedList.innerHTML = planned.length
+        ? `<h3 style="margin:4px 0 10px;">Gepland (${planned.length})</h3>` + planned.map((r, i) => renderRideCard(r, 'gepland', i, 'planned')).join('')
+        : '';
+
+      const hist = (state.vervoer.geschiedenis || []).filter(match);
+      historyList.innerHTML = hist.length
+        ? `<h3 style="margin:14px 0 10px;">Voltooid (${hist.length})</h3>` + hist.map((r, i) => renderRideCard(r, 'geschiedenis', i, 'history')).join('')
+        : (!planned.length ? '<div class="card msg">Nog geen geplande of voltooide ritten.</div>' : '');
+    }
+
+    onAuthStateChanged(auth, async (u) => {
+      user = u;
+      if (!u) return;
+      const token = await u.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${u.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (data) {
+          state = {
+            ...data,
+            vervoer: {
+              gepland: data.vervoer?.gepland || [],
+              actief: data.vervoer?.actief || [],
+              geschiedenis: data.vervoer?.geschiedenis || [],
+              locaties: data.vervoer?.locaties?.length ? data.vervoer.locaties : ['Thuis', 'Dialysecentrum', 'Emmen', 'Stadskanaal'],
+              chauffeurs: data.vervoer?.chauffeurs?.length ? data.vervoer.chauffeurs : ['Luuk', 'Jenny'],
+              bedrijven: data.vervoer?.bedrijven?.length ? data.vervoer.bedrijven : ['Prive', 'Comtax', 'Bluecab']
+            }
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+        }
+        syncDot.className = 'dot ok';
+        syncTxt.textContent = 'Gesynct';
+      }
+    });
+
+    afspraakDatum.value = today();
+    renderAll();
+  </script>
+</body>
+</html>

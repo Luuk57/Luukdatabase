@@ -37,6 +37,7 @@
     .msg { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; }
     .dot.ok { background: var(--green); }
+    .dot.busy { background: var(--orange); }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: var(--bg); border: 1px solid var(--border); }
     .badge.private { background: var(--orange); color: #000; border-color: var(--orange); }
     .meta { font-size: 0.9rem; line-height: 1.55; margin-top: 8px; }
@@ -75,56 +76,56 @@
       <div class="grid">
         <div>
           <label>Soort</label>
-          <select id="soort" onchange="applySoortDefaults()">
+          <select id="soort" onchange="applySoortDefaults(); liveFormUpdate();">
             <option value="Prive">Prive</option>
             <option value="Dialyse">Dialyse</option>
           </select>
         </div>
         <div>
           <label>Heen / Retour</label>
-          <select id="heenRetour">
+          <select id="heenRetour" onchange="liveFormUpdate()">
             <option value="Heen">Heen</option>
             <option value="Retour">Retour</option>
             <option value="Heen & Retour">Heen &amp; Retour</option>
           </select>
         </div>
-        <div><label>Afspraak datum</label><input id="afspraakDatum" type="date" onchange="syncStartStopFromAppointment()" /></div>
-        <div><label>Afspraak tijd</label><input id="afspraakTijd" type="time" /></div>
-        <div><label>Start datum</label><input id="startDatum" type="date" oninput="startDatum.dataset.manual='1'" /></div>
-        <div><label>Start tijd</label><input id="startTijd" type="time" /></div>
-        <div><label>Stop datum</label><input id="stopDatum" type="date" oninput="stopDatum.dataset.manual='1'" /></div>
-        <div><label>Stop tijd</label><input id="stopTijd" type="time" /></div>
+        <div><label>Afspraak datum</label><input id="afspraakDatum" type="date" onchange="syncStartStopFromAppointment(); liveFormUpdate();" /></div>
+        <div><label>Afspraak tijd</label><input id="afspraakTijd" type="time" oninput="liveFormUpdate()" /></div>
+        <div><label>Start datum</label><input id="startDatum" type="date" oninput="startDatum.dataset.manual='1'; liveFormUpdate();" /></div>
+        <div><label>Start tijd</label><input id="startTijd" type="time" oninput="liveFormUpdate()" /></div>
+        <div><label>Stop datum</label><input id="stopDatum" type="date" oninput="stopDatum.dataset.manual='1'; liveFormUpdate();" /></div>
+        <div><label>Stop tijd</label><input id="stopTijd" type="time" oninput="liveFormUpdate()" /></div>
         <div>
           <label>Van</label>
           <div class="combo">
-            <select id="van"></select>
+            <select id="van" onchange="liveFormUpdate()"></select>
             <button type="button" class="btn btn-sm" onclick="addDropdownOption('locaties','van','Nieuwe vertrekplaats')">+ Nieuw</button>
           </div>
         </div>
         <div>
           <label>Naar</label>
           <div class="combo">
-            <select id="naar"></select>
+            <select id="naar" onchange="liveFormUpdate()"></select>
             <button type="button" class="btn btn-sm" onclick="addDropdownOption('locaties','naar','Nieuwe bestemming')">+ Nieuw</button>
           </div>
         </div>
         <div>
           <label>Chauffeur</label>
           <div class="combo">
-            <select id="chauffeur"></select>
+            <select id="chauffeur" onchange="liveFormUpdate()"></select>
             <button type="button" class="btn btn-sm" onclick="addDropdownOption('chauffeurs','chauffeur','Nieuwe chauffeur')">+ Nieuw</button>
           </div>
         </div>
         <div>
           <label>Bedrijf</label>
           <div class="combo">
-            <select id="bedrijf"></select>
+            <select id="bedrijf" onchange="liveFormUpdate()"></select>
             <button type="button" class="btn btn-sm" onclick="addDropdownOption('bedrijven','bedrijf','Nieuw bedrijf')">+ Nieuw</button>
           </div>
         </div>
         <div>
           <label>Herhaling</label>
-          <select id="herhaling" onchange="toggleRepeatEnd()">
+          <select id="herhaling" onchange="toggleRepeatEnd(); liveFormUpdate();">
             <option value="Geen">Geen</option>
             <option value="Elke dag">Elke dag</option>
             <option value="Om de dag">Om de dag</option>
@@ -137,7 +138,7 @@
         </div>
         <div id="repeatEndWrap" style="display:none;">
           <label>Eind datum (voor herhaling)</label>
-          <input id="eindDatum" type="date" />
+          <input id="eindDatum" type="date" oninput="liveFormUpdate()" />
         </div>
       </div>
 
@@ -291,6 +292,10 @@
     }
 
     let editTarget = null;
+    let pushTimer = null;
+    let liveStream = null;
+    let suppressRemoteApply = false;
+
     const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
     const auth = getAuth(app);
     let user = null;
@@ -303,21 +308,97 @@
       const c = String(r?.chauffeur || '').toLowerCase();
       return s === 'Prive' || c === 'luuk' || c === 'jenny';
     }
-    function saveAll(skipPromote = false) {
+
+    function setSyncStatus(mode, label) {
+      syncDot.className = mode === 'ok' ? 'dot ok' : (mode === 'busy' ? 'dot busy' : 'dot');
+      syncTxt.textContent = label;
+    }
+
+    function schedulePushRemote(delayMs = 400) {
+      if (!user) return;
+      setSyncStatus('busy', 'Opslaan...');
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(() => {
+        pushRemote().catch(() => setSyncStatus('err', 'Fout'));
+      }, delayMs);
+    }
+
+    function saveAll(skipPromote = false, debounceMs = 0) {
       if (!skipPromote) promoteTodayRides();
+      state.vervoer.gepland = (state.vervoer.gepland || []).sort(compareRidesAsc);
+      state.vervoer.actief = (state.vervoer.actief || []).sort(compareRidesAsc);
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+      schedulePushRemote(debounceMs);
+    }
+
+    async function pushRemote() {
+      if (!user) return;
+      suppressRemoteApply = true;
+      try {
+        const token = await user.getIdToken();
+        const url = `${firebaseConfig.databaseURL}/users/${user.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+        const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+        if (res.ok) setSyncStatus('ok', 'Live gesynct');
+        else setSyncStatus('err', 'Fout');
+      } finally {
+        setTimeout(() => { suppressRemoteApply = false; }, 350);
+      }
+    }
+
+    function applyRemoteSnapshot(data) {
+      if (!data || suppressRemoteApply) return;
+      if (Number(data.updatedAt || 0) <= Number(state.updatedAt || 0)) return;
+      state = {
+        ...data,
+        vervoer: {
+          gepland: data.vervoer?.gepland || [],
+          actief: data.vervoer?.actief || [],
+          geschiedenis: data.vervoer?.geschiedenis || [],
+          locaties: data.vervoer?.locaties?.length ? data.vervoer.locaties : ['Thuis', 'Dialysecentrum', 'Emmen', 'Stadskanaal'],
+          chauffeurs: data.vervoer?.chauffeurs?.length ? data.vervoer.chauffeurs : ['Luuk', 'Jenny'],
+          bedrijven: data.vervoer?.bedrijven?.length ? data.vervoer.bedrijven : ['Prive', 'Comtax', 'Bluecab']
+        }
+      };
+      const promoted = promoteTodayRides();
       state.vervoer.gepland = (state.vervoer.gepland || []).sort(compareRidesAsc);
       state.vervoer.actief = (state.vervoer.actief || []).sort(compareRidesAsc);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
-      pushRemote().catch(() => {});
+      if (promoted) schedulePushRemote(200);
     }
-    async function pushRemote() {
-      if (!user) return;
-      const token = await user.getIdToken();
-      const url = `${firebaseConfig.databaseURL}/users/${user.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
-      const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
-      syncDot.className = res.ok ? 'dot ok' : 'dot';
-      syncTxt.textContent = res.ok ? 'Gesynct' : 'Fout';
+
+    async function startLiveStream(u) {
+      if (liveStream) {
+        liveStream.close();
+        liveStream = null;
+      }
+      if (!u) return;
+      const token = await u.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${u.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const es = new EventSource(url, { withCredentials: false });
+      liveStream = es;
+
+      const handleEvent = async (ev) => {
+        try {
+          const payload = JSON.parse(ev.data || '{}');
+          if (!payload || payload.data === undefined) return;
+          if (payload.path === '/' || payload.path === null) {
+            applyRemoteSnapshot(payload.data);
+          } else {
+            const res = await fetch(url);
+            if (res.ok) applyRemoteSnapshot(await res.json());
+          }
+          setSyncStatus('ok', 'Live gesynct');
+        } catch {}
+      };
+
+      es.addEventListener('put', handleEvent);
+      es.addEventListener('patch', handleEvent);
+      es.onerror = () => {
+        if (user) setSyncStatus('ok', 'Gesynct');
+      };
     }
 
     function openTab(name) {
@@ -344,9 +425,11 @@
       if (!val || !val.trim()) return;
       const clean = val.trim();
       learnValue(state.vervoer[key], clean);
+      state.updatedAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       populateDropdowns(clean, selectId);
-      pushRemote().catch(() => {});
+      window.liveFormUpdate();
+      schedulePushRemote(150);
     };
 
     function populateDropdowns(selectedVal = null, targetSelectId = null) {
@@ -376,6 +459,7 @@
       const tmp = van.value;
       van.value = naar.value;
       naar.value = tmp;
+      window.liveFormUpdate();
     };
 
     function readForm(existingId = null, existingStops = '') {
@@ -408,6 +492,19 @@
       learnValue(state.vervoer.bedrijven, rec.bedrijf);
       return rec;
     }
+
+    window.liveFormUpdate = () => {
+      if (!editTarget) return;
+      const arr = state.vervoer[editTarget.bucket];
+      const existing = arr?.[editTarget.index];
+      if (!existing) return;
+      const updated = readForm(existing.id, existing.tussenstops || '');
+      arr[editTarget.index] = updated;
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      msgPlan.textContent = 'Live bijgewerkt.';
+      schedulePushRemote(450);
+    };
 
     function clearForm() {
       editTarget = null;
@@ -448,7 +545,7 @@
         if (!rec.startTijd) rec.startTijd = nowTime();
         state.vervoer.actief.push(rec);
         clearForm();
-        saveAll();
+        saveAll(false, 100);
         openTab('actief');
         return;
       }
@@ -468,7 +565,7 @@
       msgPlan.textContent = promoted
         ? 'Rit(ten) van vandaag direct naar Actieve Rit(ten) verplaatst.'
         : (generated.length > 1 ? `${generated.length} herhalingsritten opgeslagen in Planning.` : 'Rit opgeslagen in Planning.');
-      saveAll(true);
+      saveAll(true, 100);
     };
 
     window.startRide = (bucket, idx) => {
@@ -480,7 +577,7 @@
         state.vervoer[bucket].splice(idx, 1);
         state.vervoer.actief.push(rec);
       }
-      saveAll();
+      saveAll(false, 100);
       openTab('actief');
     };
 
@@ -490,7 +587,7 @@
       rec.stopDatum = rec.stopDatum || today();
       rec.stopTijd = rec.stopTijd || nowTime();
       state.vervoer.geschiedenis.unshift(rec);
-      saveAll();
+      saveAll(false, 100);
       openTab('overzicht');
     };
 
@@ -544,7 +641,7 @@
           const pos = await getCurrentPositionPromise();
           addr = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
           if (addrEl) addrEl.value = addr;
-          if (statusEl) statusEl.textContent = `Opgeslagen: ${addr} (${time})`;
+          if (statusEl) statusEl.textContent = `Live opgeslagen: ${addr} (${time})`;
         } catch (e) {
           if (statusEl) statusEl.textContent = e.message || 'Kon GPS-adres niet ophalen.';
           return;
@@ -554,14 +651,14 @@
       const entry = `${addr} (${time})`;
       r.tussenstops = r.tussenstops ? `${r.tussenstops} | ${entry}` : entry;
       learnValue(state.vervoer.locaties, addr);
-      saveAll();
+      saveAll(false, 100);
     };
 
     window.editRide = (bucket, idx) => {
       const r = state.vervoer[bucket][idx];
       if (!r) return;
       editTarget = { bucket, index: idx };
-      formTitle.textContent = 'Rit bewerken';
+      formTitle.textContent = 'Rit bewerken (live)';
       btnCancelEdit.style.display = 'inline-block';
       soort.value = normalizeSoort(r.soort);
       heenRetour.value = r.heenRetour || 'Heen';
@@ -587,7 +684,7 @@
     window.deleteRide = (bucket, idx) => {
       if (!confirm('Rit verwijderen?')) return;
       state.vervoer[bucket].splice(idx, 1);
-      saveAll();
+      saveAll(false, 100);
     };
 
     window.openMap = (bucket, idx) => {
@@ -726,7 +823,11 @@
 
     onAuthStateChanged(auth, async (u) => {
       user = u;
-      if (!u) return;
+      if (!u) {
+        if (liveStream) { liveStream.close(); liveStream = null; }
+        setSyncStatus('err', 'Lokaal');
+        return;
+      }
       const token = await u.getIdToken();
       const url = `${firebaseConfig.databaseURL}/users/${u.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
       const res = await fetch(url);
@@ -749,10 +850,10 @@
           state.vervoer.actief = (state.vervoer.actief || []).sort(compareRidesAsc);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           renderAll();
-          if (promoted) pushRemote().catch(() => {});
+          if (promoted) schedulePushRemote(200);
         }
-        syncDot.className = 'dot ok';
-        syncTxt.textContent = 'Gesynct';
+        setSyncStatus('ok', 'Live gesynct');
+        startLiveStream(u).catch(() => {});
       }
     });
 

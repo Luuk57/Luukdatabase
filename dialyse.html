@@ -35,7 +35,12 @@
     .uf-box { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .uf-val { font-size: 1.35rem; font-weight: 800; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: var(--bg); border: 1px solid var(--border); }
+    .badge.ok { background: var(--green); color: #fff; border-color: var(--green); }
+    .badge.warn { background: var(--orange); color: #000; border-color: var(--orange); }
+    .badge.crit { background: var(--red); color: #fff; border-color: var(--red); }
     .meta { font-size: 0.9rem; line-height: 1.55; margin-top: 8px; }
+    .list-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .list-item:last-child { border-bottom: none; }
   </style>
 </head>
 <body>
@@ -52,6 +57,10 @@
   <nav class="tabs" id="tabs">
     <button class="tab active" data-t="sessie">🩺 Sessie</button>
     <button class="tab" data-t="overzicht">📋 Overzicht</button>
+    <button class="tab" data-t="gewicht">⚖️ Gewicht &amp; UF</button>
+    <button class="tab" data-t="vitals">💓 Vitals (BD/HF)</button>
+    <button class="tab" data-t="lab">🧪 Laboratorium</button>
+    <button class="tab" data-t="medicatie">💊 Medicatie</button>
     <button class="tab" data-t="instellingen">⚙️ Instellingen</button>
   </nav>
 
@@ -99,7 +108,80 @@
       <div id="histList"></div>
     </section>
 
-    <!-- TAB 3: INSTELLINGEN -->
+    <!-- TAB 3: GEWICHT & UF -->
+    <section id="t-gewicht" class="panel" style="display:none;">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Gewicht &amp; UF-calculator</h3>
+        <div class="grid">
+          <div><label>Datum</label><input id="wDatum" type="date" /></div>
+          <div><label>Pre-gewicht (kg)</label><input id="wPre" type="number" step="0.1" oninput="calcWeightUf()" /></div>
+          <div><label>Post-gewicht (kg)</label><input id="wPost" type="number" step="0.1" /></div>
+        </div>
+        <div class="uf-box">
+          <div>
+            <div style="font-size:0.85rem; color:var(--muted);">Advies UF (pre − droog + 0,3)</div>
+            <div style="font-size:0.82rem; color:var(--muted);" id="wUfNote">&lt; 4,0 groen · ≥ 4,0 oranje · ≥ 4,5 rood</div>
+          </div>
+          <div class="uf-val" id="wUfVal">—</div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-green" onclick="addWeightLog()">Gewicht opslaan</button>
+        </div>
+      </div>
+      <div class="card" id="weightList"></div>
+    </section>
+
+    <!-- TAB 4: VITALS -->
+    <section id="t-vitals" class="panel" style="display:none;">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Bloeddruk &amp; Hartslag</h3>
+        <div class="grid">
+          <div><label>Moment</label><select id="vMoment"><option value="Pre">Pre</option><option value="Tijdens">Tijdens</option><option value="Post">Post</option></select></div>
+          <div><label>Systolisch (mmHg)</label><input id="vSys" type="number" placeholder="125" /></div>
+          <div><label>Diastolisch (mmHg)</label><input id="vDia" type="number" placeholder="75" /></div>
+          <div><label>Hartslag (bpm)</label><input id="vHr" type="number" placeholder="70" /></div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-green" onclick="addVital()">Meting opslaan</button>
+        </div>
+      </div>
+      <div class="card" id="vitalsList"></div>
+    </section>
+
+    <!-- TAB 5: LABORATORIUM -->
+    <section id="t-lab" class="panel" style="display:none;">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Labwaarden</h3>
+        <div class="grid">
+          <div><label>Datum</label><input id="lDatum" type="date" /></div>
+          <div><label>Hb (mmol/L)</label><input id="lHb" type="number" step="0.1" /></div>
+          <div><label>Kalium (mmol/L)</label><input id="lK" type="number" step="0.1" /></div>
+          <div><label>Fosfaat (mmol/L)</label><input id="lP" type="number" step="0.01" /></div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-green" onclick="addLab()">Labwaarde opslaan</button>
+        </div>
+      </div>
+      <div class="card" id="labList"></div>
+    </section>
+
+    <!-- TAB 6: MEDICATIE -->
+    <section id="t-medicatie" class="panel" style="display:none;">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Medicatie</h3>
+        <div class="grid">
+          <div><label>Naam</label><input id="mNaam" type="text" placeholder="Bijv. Fosfaatbinder" /></div>
+          <div><label>Dosering</label><input id="mDosis" type="text" placeholder="Bijv. 1 tablet bij maaltijd" /></div>
+          <div><label>Moment</label><input id="mMoment" type="text" placeholder="Ochtend / Dialyse / Avond" /></div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-green" onclick="addMed()">Medicatie toevoegen</button>
+        </div>
+      </div>
+      <div class="card" id="medList"></div>
+    </section>
+
+    <!-- TAB 7: INSTELLINGEN -->
     <section id="t-instellingen" class="card panel" style="display:none;">
       <h3 style="margin:0 0 8px 0;">Dialyse Instellingen</h3>
       <div class="grid">
@@ -160,7 +242,11 @@
     state.dialyse = {
       instellingen: { ...DEFAULT_SETTINGS, ...(state.dialyse?.instellingen || {}) },
       actief: state.dialyse?.actief || null,
-      regels: Array.isArray(state.dialyse?.regels) ? state.dialyse.regels : []
+      regels: Array.isArray(state.dialyse?.regels) ? state.dialyse.regels : [],
+      gewichten: Array.isArray(state.dialyse?.gewichten) ? state.dialyse.gewichten : [],
+      vitals: Array.isArray(state.dialyse?.vitals) ? state.dialyse.vitals : [],
+      lab: Array.isArray(state.dialyse?.lab) ? state.dialyse.lab : [],
+      medicatie: Array.isArray(state.dialyse?.medicatie) ? state.dialyse.medicatie : []
     };
 
     const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
@@ -219,10 +305,15 @@
       } else {
         const nStop = st.nachtStopTijd || '06:00';
         stopTijd.value = nStop;
-        // Als stoptijd kleiner of gelijk is aan starttijd, valt het einde de volgende dag
         stopDatum.value = nStop <= sTijd ? nextDayIso(sDatum) : sDatum;
       }
     };
+
+    function ufColor(uf) {
+      if (uf >= 4.5) return 'var(--red)';
+      if (uf >= 4.0) return 'var(--orange)';
+      return 'var(--green)';
+    }
 
     window.updateUfPreview = () => {
       const dry = Number(state.dialyse.instellingen.droogGewicht) || 109;
@@ -235,7 +326,20 @@
       }
       const uf = pre - dry + 0.3;
       ufVal.textContent = `${uf.toFixed(2)} L`;
-      ufVal.style.color = uf >= 4.5 ? 'var(--red)' : (uf >= 4.0 ? 'var(--orange)' : 'var(--green)');
+      ufVal.style.color = ufColor(uf);
+    };
+
+    window.calcWeightUf = () => {
+      const dry = Number(state.dialyse.instellingen.droogGewicht) || 109;
+      const pre = parseFloat(wPre.value);
+      if (!Number.isFinite(pre)) {
+        wUfVal.textContent = '—';
+        wUfVal.style.color = 'var(--text)';
+        return;
+      }
+      const uf = pre - dry + 0.3;
+      wUfVal.textContent = `${uf.toFixed(2)} L`;
+      wUfVal.style.color = ufColor(uf);
     };
 
     function readSessionForm() {
@@ -258,7 +362,7 @@
 
     window.saveActiveSession = () => {
       state.dialyse.actief = readSessionForm();
-      msgSessie.textContent = 'Actieve dialysesessie opgeslagen. De countdown loopt in de hoofdpagina zodra de starttijd is bereikt.';
+      msgSessie.textContent = 'Actieve dialysesessie opgeslagen. De countdown loopt op de hoofdpagina zodra de starttijd is bereikt.';
       saveAll();
     };
 
@@ -280,6 +384,76 @@
       saveAll();
     };
 
+    window.addWeightLog = () => {
+      const pre = parseFloat(wPre.value);
+      if (!Number.isFinite(pre)) return;
+      const dry = Number(state.dialyse.instellingen.droogGewicht) || 109;
+      state.dialyse.gewichten.unshift({
+        id: Date.now(),
+        datum: wDatum.value || today(),
+        pre,
+        post: wPost.value !== '' ? parseFloat(wPost.value) : '',
+        uf: Number((pre - dry + 0.3).toFixed(2))
+      });
+      wPre.value = '';
+      wPost.value = '';
+      window.calcWeightUf();
+      saveAll();
+    };
+
+    window.addVital = () => {
+      const sys = parseInt(vSys.value, 10);
+      const dia = parseInt(vDia.value, 10);
+      const hr = parseInt(vHr.value, 10);
+      if (!Number.isFinite(sys) || !Number.isFinite(dia)) return;
+      state.dialyse.vitals.unshift({
+        id: Date.now(),
+        ts: new Date().toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        moment: vMoment.value,
+        sys,
+        dia,
+        hr: Number.isFinite(hr) ? hr : null
+      });
+      vSys.value = '';
+      vDia.value = '';
+      vHr.value = '';
+      saveAll();
+    };
+
+    window.addLab = () => {
+      state.dialyse.lab.unshift({
+        id: Date.now(),
+        datum: lDatum.value || today(),
+        hb: lHb.value || '',
+        k: lK.value || '',
+        p: lP.value || ''
+      });
+      lHb.value = '';
+      lK.value = '';
+      lP.value = '';
+      saveAll();
+    };
+
+    window.addMed = () => {
+      const naam = mNaam.value.trim();
+      if (!naam) return;
+      state.dialyse.medicatie.unshift({
+        id: Date.now(),
+        naam,
+        dosis: mDosis.value.trim(),
+        moment: mMoment.value.trim()
+      });
+      mNaam.value = '';
+      mDosis.value = '';
+      mMoment.value = '';
+      saveAll();
+    };
+
+    window.deleteSubItem = (key, idx) => {
+      state.dialyse[key].splice(idx, 1);
+      saveAll();
+    };
+
     window.saveSettings = () => {
       state.dialyse.instellingen = {
         droogGewicht: parseFloat(setDroog.value) || 109,
@@ -290,6 +464,7 @@
       msgSet.textContent = 'Instellingen opgeslagen.';
       window.applyAutoStop();
       window.updateUfPreview();
+      window.calcWeightUf();
       saveAll();
     };
 
@@ -310,6 +485,12 @@
         window.applyAutoStop();
       }
       window.updateUfPreview();
+    }
+
+    function vitalBadge(sys, dia) {
+      if (sys >= 180 || dia >= 110 || sys < 90) return '<span class="badge crit">Let op</span>';
+      if (sys >= 140 || dia >= 90 || sys < 100) return '<span class="badge warn">Verhoogd/Laag</span>';
+      return '<span class="badge ok">Netjes</span>';
     }
 
     function renderAll() {
@@ -338,6 +519,42 @@
           </div>
         `).join('')
         : '<div class="card msg">Nog geen afgeronde dialysesessies.</div>';
+
+      weightList.innerHTML = (state.dialyse.gewichten || []).length
+        ? state.dialyse.gewichten.map((g, i) => `
+          <div class="list-item">
+            <div><strong>${esc(g.datum)}</strong> · Pre ${esc(g.pre)} kg · Post ${esc(g.post !== '' ? g.post + ' kg' : '—')} · UF ${esc(g.uf)} L</div>
+            <button class="btn btn-sm btn-red" onclick="deleteSubItem('gewichten',${i})">✕</button>
+          </div>
+        `).join('')
+        : '<div class="msg">Nog geen gewichtsregels.</div>';
+
+      vitalsList.innerHTML = (state.dialyse.vitals || []).length
+        ? state.dialyse.vitals.map((v, i) => `
+          <div class="list-item">
+            <div><strong>${esc(v.moment)}</strong> (${esc(v.ts)}) · ${esc(v.sys)}/${esc(v.dia)} mmHg · HF ${esc(v.hr ?? '—')} ${vitalBadge(v.sys, v.dia)}</div>
+            <button class="btn btn-sm btn-red" onclick="deleteSubItem('vitals',${i})">✕</button>
+          </div>
+        `).join('')
+        : '<div class="msg">Nog geen metingen.</div>';
+
+      labList.innerHTML = (state.dialyse.lab || []).length
+        ? state.dialyse.lab.map((l, i) => `
+          <div class="list-item">
+            <div><strong>${esc(l.datum)}</strong> · Hb ${esc(l.hb || '—')} · K ${esc(l.k || '—')} · P ${esc(l.p || '—')}</div>
+            <button class="btn btn-sm btn-red" onclick="deleteSubItem('lab',${i})">✕</button>
+          </div>
+        `).join('')
+        : '<div class="msg">Nog geen labwaarden.</div>';
+
+      medList.innerHTML = (state.dialyse.medicatie || []).length
+        ? state.dialyse.medicatie.map((m, i) => `
+          <div class="list-item">
+            <div><strong>${esc(m.naam)}</strong> · ${esc(m.dosis || '—')} · ${esc(m.moment || '—')}</div>
+            <button class="btn btn-sm btn-red" onclick="deleteSubItem('medicatie',${i})">✕</button>
+          </div>
+        `).join('')
+        : '<div class="msg">Nog geen medicatie ingevuld.</div>';
     }
 
     onAuthStateChanged(auth, async (u) => {
@@ -354,7 +571,11 @@
             dialyse: {
               instellingen: { ...DEFAULT_SETTINGS, ...(data.dialyse?.instellingen || {}) },
               actief: data.dialyse?.actief || null,
-              regels: Array.isArray(data.dialyse?.regels) ? data.dialyse.regels : []
+              regels: Array.isArray(data.dialyse?.regels) ? data.dialyse.regels : [],
+              gewichten: Array.isArray(data.dialyse?.gewichten) ? data.dialyse.gewichten : [],
+              vitals: Array.isArray(data.dialyse?.vitals) ? data.dialyse.vitals : [],
+              lab: Array.isArray(data.dialyse?.lab) ? data.dialyse.lab : [],
+              medicatie: Array.isArray(data.dialyse?.medicatie) ? data.dialyse.medicatie : []
             }
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -366,6 +587,9 @@
       }
     });
 
+    const t = today();
+    wDatum.value = t;
+    lDatum.value = t;
     loadActiveIntoForm();
     renderAll();
   </script>

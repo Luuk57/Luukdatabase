@@ -24,19 +24,27 @@
     .live-banner.show { display: block; }
     .live-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
     .live-title { font-weight: 700; font-size: 0.98rem; }
-    .live-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.35rem; font-weight: 800; color: var(--accent); }
+    .live-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.35rem; font-weight: 800; color: var(--orange); }
     .live-sub { font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
-    .live-track { width: 100%; height: 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-    .live-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.5s linear, background-color 0.5s linear; }
-    .live-fill.taxi { background: var(--orange); }
+    .live-track { width: 100%; height: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .live-fill { height: 100%; width: 0%; background: var(--orange); border-radius: 999px; transition: width 0.5s linear; }
 
     main { flex: 1; padding: 16px; max-width: 1100px; width: 100%; margin: 0 auto; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; }
-    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 14px; text-align: center; text-decoration: none; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 140px; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 14px; }
+    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 14px; text-align: center; text-decoration: none; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 155px; cursor: pointer; position: relative; overflow: hidden; }
     .tile:active { transform: scale(0.97); background: var(--surface-hover); }
-    .tile-icon { font-size: 2.3rem; margin-bottom: 10px; }
+    .tile-icon { font-size: 2.2rem; margin-bottom: 8px; }
     .tile-title { font-size: 1.1rem; font-weight: 700; }
     .tile-sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+
+    /* Dialyse countdown in de tegel */
+    .dial-cd-wrap { display: none; width: 100%; margin-top: 8px; }
+    .dial-cd-wrap.show { display: block; }
+    .dial-cd-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.18rem; font-weight: 800; letter-spacing: 0.5px; }
+    .dial-cd-label { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .dial-cd-track { width: 100%; height: 6px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid var(--border); }
+    .dial-cd-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.5s linear, background-color 0.5s linear; }
+
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-top: 16px; }
     input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 1rem; margin-top: 8px; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
@@ -66,10 +74,15 @@
 
   <main>
     <div class="grid">
-      <a class="tile" href="./dialyse.html">
+      <a class="tile" id="tileDialyse" href="./dialyse.html">
         <div class="tile-icon">🩺</div>
         <div class="tile-title">Dialyse</div>
         <div class="tile-sub" id="subDialyse">0 regels · droog 109 kg</div>
+        <div class="dial-cd-wrap" id="dialCdWrap">
+          <div class="dial-cd-clock" id="dialCdClock">00:00:00</div>
+          <div class="dial-cd-label" id="dialCdLabel"></div>
+          <div class="dial-cd-track"><div class="dial-cd-fill" id="dialCdFill"></div></div>
+        </div>
       </a>
       <a class="tile" href="./vocht.html">
         <div class="tile-icon">💧</div>
@@ -191,42 +204,80 @@
       return `hsl(${hue}, 82%, 48%)`;
     }
 
-    function renderLiveBanner() {
+    function renderDialyseTileCountdown(s, now) {
+      const wrap = document.getElementById('dialCdWrap');
+      const clock = document.getElementById('dialCdClock');
+      const label = document.getElementById('dialCdLabel');
+      const fill = document.getElementById('dialCdFill');
+      const tile = document.getElementById('tileDialyse');
+
+      const dial = s.dialyse?.actief;
+      if (!dial || !dial.startTijd || !dial.stopTijd) {
+        wrap.classList.remove('show');
+        tile.style.borderColor = '';
+        return;
+      }
+
+      const sDate = dial.startDatum || dial.afspraakDatum;
+      const eDate = dial.stopDatum || (
+        (dial.dagNacht === 'nacht' || dial.stopTijd <= dial.startTijd) && sDate
+          ? addDaysIso(sDate, 1)
+          : sDate
+      );
+      const startMs = parseLocalMs(sDate, dial.startTijd);
+      const stopMs = parseLocalMs(eDate, dial.stopTijd);
+
+      if (startMs == null || stopMs == null || stopMs <= startMs) {
+        wrap.classList.remove('show');
+        tile.style.borderColor = '';
+        return;
+      }
+
+      wrap.classList.add('show');
+
+      if (now < startMs) {
+        // Sessie staat al klaar maar is nog niet gestart
+        clock.textContent = fmtHms(startMs - now);
+        clock.style.color = 'var(--accent)';
+        label.textContent = `Start om ${dial.startTijd}`;
+        fill.style.width = '0%';
+        fill.style.backgroundColor = 'var(--accent)';
+        tile.style.borderColor = 'var(--border)';
+      } else if (now <= stopMs) {
+        // Sessie is bezig: rood -> groen
+        const pct = Math.min(100, Math.max(0, ((now - startMs) / (stopMs - startMs)) * 100));
+        const color = redToGreenColor(pct);
+        clock.textContent = fmtHms(stopMs - now);
+        clock.style.color = color;
+        label.textContent = `Tot ${dial.stopTijd} (${Math.round(pct)}%)`;
+        fill.style.width = `${pct}%`;
+        fill.style.backgroundColor = color;
+        tile.style.borderColor = color;
+      } else {
+        // Eindtijd bereikt
+        clock.textContent = '00:00:00';
+        clock.style.color = 'var(--green)';
+        label.textContent = `Klaar (${dial.stopTijd})`;
+        fill.style.width = '100%';
+        fill.style.backgroundColor = 'var(--green)';
+        tile.style.borderColor = 'var(--green)';
+      }
+    }
+
+    function renderLive() {
       const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       const now = Date.now();
+
+      // 1. Countdown direct in de Dialyse-tegel
+      renderDialyseTileCountdown(s, now);
+
+      // 2. Actieve taxi/vervoersrit in de bovenste balk
       const banner = document.getElementById('liveBanner');
       const titleEl = document.getElementById('liveTitle');
       const clockEl = document.getElementById('liveClock');
       const subEl = document.getElementById('liveSub');
       const fillEl = document.getElementById('liveFill');
 
-      // 1. Actieve dialysesessie: countdown van Start (datum+tijd) naar Stop (datum+tijd), rood -> groen
-      const dial = s.dialyse?.actief;
-      if (dial && dial.startTijd && dial.stopTijd) {
-        const sDate = dial.startDatum || dial.afspraakDatum;
-        const eDate = dial.stopDatum || (
-          (dial.dagNacht === 'nacht' || dial.stopTijd <= dial.startTijd) && sDate
-            ? addDaysIso(sDate, 1)
-            : sDate
-        );
-        const startMs = parseLocalMs(sDate, dial.startTijd);
-        const stopMs = parseLocalMs(eDate, dial.stopTijd);
-        if (startMs != null && stopMs != null && stopMs > startMs && now >= startMs && now <= stopMs) {
-          const pct = Math.min(100, Math.max(0, ((now - startMs) / (stopMs - startMs)) * 100));
-          const color = redToGreenColor(pct);
-          banner.classList.add('show');
-          titleEl.textContent = `🩺 Dialyse (${(dial.dagNacht || 'nacht').toUpperCase()}) — resterend`;
-          clockEl.textContent = fmtHms(stopMs - now);
-          clockEl.style.color = color;
-          subEl.textContent = `Start: ${sDate} ${dial.startTijd} · Stop: ${eDate} ${dial.stopTijd} (${Math.round(pct)}%)`;
-          fillEl.className = 'live-fill';
-          fillEl.style.backgroundColor = color;
-          fillEl.style.width = `${pct}%`;
-          return;
-        }
-      }
-
-      // 2. Actieve vervoer-/taxirit: tijd loopt vanaf Start tot Eind
       const activeRides = Array.isArray(s.vervoer?.actief) ? s.vervoer.actief : [];
       for (const r of activeRides) {
         if (!r || !r.startDatum || !r.startTijd) continue;
@@ -240,10 +291,7 @@
           banner.classList.add('show');
           titleEl.textContent = `🚕 Taxi: ${r.van || '—'} → ${r.naar || '—'}`;
           clockEl.textContent = fmtHms(elapsed);
-          clockEl.style.color = 'var(--orange)';
           subEl.textContent = `Start: ${r.startDatum} ${r.startTijd}${r.stopTijd ? ` · Eind: ${r.stopDatum || r.startDatum} ${r.stopTijd}` : ''}`;
-          fillEl.className = 'live-fill taxi';
-          fillEl.style.backgroundColor = '';
           fillEl.style.width = `${pct}%`;
           return;
         }
@@ -270,7 +318,7 @@
       const actR = (s.vervoer?.actief || []).length;
       const planR = (s.vervoer?.gepland || []).length;
       document.getElementById('subVervoer').textContent = `${actR} actief · ${planR} gepland`;
-      renderLiveBanner();
+      renderLive();
     }
 
     window.pullData = async () => {
@@ -308,7 +356,7 @@
 
     syncFullscreenButton();
     renderCounts();
-    setInterval(renderLiveBanner, 1000);
+    setInterval(renderLive, 1000);
   </script>
 </body>
 </html>

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bloeddruk/Hartslag – L. Wagt OS</title>
+  <meta name="theme-color" content="#161b22" />
+  <style>
+    :root {
+      --bg: #0d1117; --surface: #161b22; --surface-hover: #21262d; --border: #30363d;
+      --text: #e6edf3; --muted: #8b949e; --accent: #2f81f7; --green: #238636; --orange: #d29922; --red: #da3633;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 10; }
+    .left { display: flex; align-items: center; gap: 10px; }
+    .btn { background: var(--surface-hover); color: var(--text); border: 1px solid var(--border); padding: 9px 13px; border-radius: 10px; font-weight: 600; text-decoration: none; cursor: pointer; font-size: 0.95rem; }
+    .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 0.85rem; }
+    main { max-width: 900px; margin: 0 auto; padding: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 0.86rem; color: var(--muted); margin-top: 10px; }
+    input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 11px; font-size: 1rem; margin-top: 5px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+    .msg { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; }
+    .dot.ok { background: var(--green); }
+    .dot.busy { background: var(--orange); }
+    .latest-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .latest-val { font-size: 1.7rem; font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .log-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); border-left-width: 5px; margin-bottom: 10px; flex-wrap: wrap; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="left">
+      <a class="btn" href="./index.html">⬅ Launcher</a>
+      <strong>Bloeddruk / Hartslag</strong>
+    </div>
+    <div style="font-size:0.85rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
+      <span class="dot" id="syncDot"></span><span id="syncTxt">Lokaal</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="latest-box" id="latestBox">
+        <div>
+          <div style="font-size:0.82rem; color:var(--muted);">Laatste meting</div>
+          <div class="latest-val" id="latestVal">— / — · — bpm</div>
+        </div>
+        <div style="text-align:right;">
+          <span class="pill" id="latestBadge" style="background:var(--surface-hover); color:var(--muted);">Geen data</span>
+          <div style="font-size:0.82rem; color:var(--muted); margin-top:4px;" id="latestTime">—</div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div><label>Bovendruk (mmHg)</label><input id="sys" type="number" min="50" max="280" placeholder="bijv. 135" oninput="previewStatus()" /></div>
+        <div><label>Onderdruk (mmHg)</label><input id="dia" type="number" min="30" max="180" placeholder="bijv. 82" oninput="previewStatus()" /></div>
+        <div><label>Hartslag (bpm)</label><input id="hr" type="number" min="25" max="240" placeholder="bijv. 72" oninput="previewStatus()" /></div>
+        <div><label>Tijdstip</label><input id="ts" type="datetime-local" /></div>
+      </div>
+
+      <div class="row">
+        <button type="button" class="btn" onclick="setNow()">🕒 Nu</button>
+        <button type="button" class="btn btn-green" onclick="saveReading()">Opslaan</button>
+      </div>
+      <div class="msg" id="msg"></div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 12px 0;">Overzicht (laatste bovenaan)</h3>
+      <div id="list"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD27wtK0_4CNYDnJ6bIYpNw2bAMR2EpCRw",
+      authDomain: "luukprof.firebaseapp.com",
+      databaseURL: "https://luukprof-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "luukprof",
+      storageBucket: "luukprof.firebasestorage.app",
+      messagingSenderId: "582237613252",
+      appId: "1:582237613252:web:a93636bac55dd5e1502d91"
+    };
+
+    const STORAGE_KEY = 'wagt_os_clean_v1';
+    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    let user = null;
+
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    function toLocalInputValue(d = new Date()) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function classifyReading(sys, dia, hr) {
+      const s = Number(sys);
+      const d = Number(dia);
+      const h = Number(hr);
+      const hasBp = Number.isFinite(s) && Number.isFinite(d) && s > 0 && d > 0;
+      const hasHr = Number.isFinite(h) && h > 0;
+      if (!hasBp && !hasHr) return { label: 'Geen data', color: 'var(--muted)' };
+
+      const isRed = (hasBp && (s >= 180 || d >= 120 || s < 85 || d < 50)) || (hasHr && (h >= 120 || h < 45));
+      if (isRed) return { label: 'Afwijkend (rood)', color: 'var(--red)' };
+
+      const isOrange = (hasBp && (s >= 160 || d >= 100 || s < 95 || d < 55)) || (hasHr && (h >= 100 || h < 55));
+      if (isOrange) return { label: 'Let op (oranje)', color: 'var(--orange)' };
+
+      return { label: 'Netjes (groen)', color: 'var(--green)' };
+    }
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state.bloeddruk = {
+      logs: Array.isArray(state.bloeddruk?.logs) ? state.bloeddruk.logs : [],
+      ...(state.bloeddruk || {})
+    };
+    if (!Array.isArray(state.bloeddruk.logs)) state.bloeddruk.logs = [];
+
+    function sortLogsDesc() {
+      state.bloeddruk.logs.sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0));
+    }
+
+    function setSync(mode, txt) {
+      syncDot.className = mode === 'ok' ? 'dot ok' : (mode === 'busy' ? 'dot busy' : 'dot');
+      syncTxt.textContent = txt;
+    }
+
+    async function pushRemote() {
+      if (!user) return;
+      setSync('busy', 'Opslaan...');
+      const token = await user.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${user.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+      setSync(res.ok ? 'ok' : 'err', res.ok ? 'Gesynct' : 'Fout');
+    }
+
+    function saveAll() {
+      sortLogsDesc();
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+      pushRemote().catch(() => setSync('err', 'Fout'));
+    }
+
+    window.setNow = () => {
+      ts.value = toLocalInputValue(new Date());
+    };
+
+    window.previewStatus = () => {
+      const st = classifyReading(sys.value, dia.value, hr.value);
+      msg.textContent = sys.value || dia.value || hr.value ? `Indicatie: ${st.label}` : '';
+      msg.style.color = st.color;
+    };
+
+    window.saveReading = () => {
+      const s = parseInt(sys.value, 10);
+      const d = parseInt(dia.value, 10);
+      const h = parseInt(hr.value, 10);
+      if (!Number.isFinite(s) || !Number.isFinite(d) || !Number.isFinite(h)) {
+        msg.textContent = 'Vul bovendruk, onderdruk en hartslag in.';
+        msg.style.color = 'var(--red)';
+        return;
+      }
+      const parsedMs = Date.parse(ts.value);
+      const isoTs = Number.isFinite(parsedMs) ? new Date(parsedMs).toISOString() : new Date().toISOString();
+
+      state.bloeddruk.logs.unshift({
+        id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        sys: s,
+        dia: d,
+        hr: h,
+        ts: isoTs
+      });
+      sys.value = '';
+      dia.value = '';
+      hr.value = '';
+      window.setNow();
+      msg.textContent = 'Meting opgeslagen.';
+      msg.style.color = 'var(--green)';
+      saveAll();
+    };
+
+    window.delReading = (idx) => {
+      if (!confirm('Meting verwijderen?')) return;
+      state.bloeddruk.logs.splice(idx, 1);
+      saveAll();
+    };
+
+    function fmtTs(iso) {
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms)) return '—';
+      return new Date(ms).toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderAll() {
+      sortLogsDesc();
+      const logs = state.bloeddruk.logs || [];
+      const latest = logs[0];
+
+      if (latest) {
+        const st = classifyReading(latest.sys, latest.dia, latest.hr);
+        latestVal.textContent = `${latest.sys}/${latest.dia} · ${latest.hr} bpm`;
+        latestVal.style.color = st.color;
+        latestBadge.textContent = st.label;
+        latestBadge.style.background = st.color;
+        latestBadge.style.color = '#fff';
+        latestTime.textContent = fmtTs(latest.ts);
+        latestBox.style.borderColor = st.color;
+      } else {
+        latestVal.textContent = '— / — · — bpm';
+        latestVal.style.color = 'var(--muted)';
+        latestBadge.textContent = 'Geen data';
+        latestBadge.style.background = 'var(--surface-hover)';
+        latestBadge.style.color = 'var(--muted)';
+        latestTime.textContent = '—';
+        latestBox.style.borderColor = 'var(--border)';
+      }
+
+      list.innerHTML = logs.length
+        ? logs.map((r, i) => {
+            const st = classifyReading(r.sys, r.dia, r.hr);
+            return `
+              <div class="log-item" style="border-left-color:${st.color};">
+                <div>
+                  <strong style="font-size:1.1rem; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${esc(r.sys)}/${esc(r.dia)} mmHg · ${esc(r.hr)} bpm</strong>
+                  <div style="font-size:0.84rem; color:var(--muted); margin-top:2px;">${esc(fmtTs(r.ts))} · <span style="color:${st.color};">${esc(st.label)}</span></div>
+                </div>
+                <button type="button" class="btn btn-sm btn-red" onclick="delReading(${i})">Verwijderen</button>
+              </div>
+            `;
+          }).join('')
+        : '<div class="msg">Nog geen metingen opgeslagen.</div>';
+    }
+
+    onAuthStateChanged(auth, async (u) => {
+      user = u;
+      if (!u) return;
+      const token = await u.getIdToken();
+      const url = `${firebaseConfig.databaseURL}/users/${u.uid}/wagt_os.json?auth=${encodeURIComponent(token)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Number(data.updatedAt || 0) >= Number(state.updatedAt || 0)) {
+          state = {
+            ...data,
+            bloeddruk: {
+              logs: Array.isArray(data.bloeddruk?.logs) ? data.bloeddruk.logs : []
+            }
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+        }
+        setSync('ok', 'Gesynct');
+      }
+    });
+
+    window.setNow();
+    renderAll();
+  </script>
+</body>
+</html>

@@ -25,6 +25,7 @@
     .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     main { max-width: 980px; margin: 0 auto; padding: 16px; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .card.dial-stop-card { border: 2px solid var(--accent); background: rgba(47, 129, 247, 0.08); }
     .date-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
     .date-bar input[type="date"] { width: auto; margin: 0; }
     .progress-track { width: 100%; height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin-top: 8px; }
@@ -32,17 +33,24 @@
     .med-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); border-left-width: 5px; margin-bottom: 10px; flex-wrap: wrap; }
     .med-item.done { border-left-color: var(--green); }
     .med-item.todo { border-left-color: var(--orange); }
+    .med-item.inactive { opacity: 0.58; border-left-color: var(--muted); }
     .med-name { font-size: 1.05rem; font-weight: 700; }
     .med-meta { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
     label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
     input, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.98rem; margin-top: 5px; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.9rem; color: var(--text); cursor: pointer; }
+    .check-row input[type="checkbox"] { width: auto; margin: 0; transform: scale(1.2); }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; }
     .dot.ok { background: var(--green); }
     .dot.busy { background: var(--orange); }
     .msg { font-size: 0.88rem; color: var(--muted); margin-top: 8px; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; background: var(--surface-hover); color: var(--muted); }
+    .badge.ok { background: var(--green); color: #fff; }
+    .badge.off { background: var(--surface-hover); color: var(--muted); border: 1px solid var(--border); }
+    .badge.dial { background: var(--accent); color: #fff; }
+    .overview-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.92rem; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -65,6 +73,18 @@
   </nav>
 
   <main>
+    <!-- Blok dat alleen in beeld komt op de dag dat de dialyse stopt -->
+    <div class="card dial-stop-card" id="dialyseStopBlock" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div>
+          <strong style="font-size:1.05rem;">🩺 Dialyse stopt vandaag — Na-dialyse medicatie</strong>
+          <div style="font-size:0.82rem; color:var(--muted);" id="dialyseStopMeta"></div>
+        </div>
+        <span class="badge dial">Dialyse-stop dag</span>
+      </div>
+      <div id="dialyseStopList"></div>
+    </div>
+
     <div class="card">
       <div class="date-bar">
         <div>
@@ -84,15 +104,50 @@
     <section id="t-avond" class="panel" style="display:none;"></section>
 
     <section id="t-overzicht" class="panel" style="display:none;">
-      <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <strong>Inname Rapport</strong>
-        <button type="button" class="btn btn-primary" onclick="exportPdf()">📄 PDF Rapport</button>
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <strong style="font-size:1.05rem;">Inname Rapport &amp; Overzicht</strong>
+          <button type="button" class="btn btn-primary" onclick="exportPdf()">📄 PDF Rapport</button>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <select id="filterStatus" onchange="renderAll()" style="width:auto; margin:0; padding:8px 12px;">
+            <option value="actief">Alleen actief</option>
+            <option value="inactief">Alleen non-actief</option>
+            <option value="alle">Alles (actief + non-actief)</option>
+          </select>
+        </div>
       </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Nieuw medicijn invoeren</h3>
+        <div class="grid">
+          <div>
+            <label>Dagdeel</label>
+            <select id="ovSlot">
+              <option value="morgen">Morgen</option>
+              <option value="middag">Middag</option>
+              <option value="avond">Avond</option>
+            </select>
+          </div>
+          <div><label>Medicijn</label><input id="ovNaam" type="text" placeholder="bijv. Paracetamol 500 mg" /></div>
+          <div><label>Dosering</label><input id="ovDos" type="text" placeholder="bijv. 3x2" /></div>
+          <div><label>Opmerking / Tijd</label><input id="ovOpm" type="text" placeholder="bijv. Tijdens het eten" /></div>
+        </div>
+        <label class="check-row">
+          <input id="ovDialStop" type="checkbox" />
+          Alleen / extra tonen op de dag dat de dialyse stopt
+        </label>
+        <div class="row">
+          <button type="button" class="btn btn-green" onclick="addMedFromOverview()">+ Opslaan in overzicht</button>
+        </div>
+        <div class="msg" id="msgOverview"></div>
+      </div>
+
       <div id="overzichtBox"></div>
     </section>
 
     <section id="t-beheer" class="card panel" style="display:none;">
-      <h3 style="margin-top:0;">Medicijn toevoegen</h3>
+      <h3 style="margin-top:0;">Medicijn beheren</h3>
       <div class="grid">
         <div>
           <label>Dagdeel</label>
@@ -106,6 +161,10 @@
         <div><label>Dosering</label><input id="newDos" type="text" placeholder="bijv. 3x2" /></div>
         <div><label>Opmerking / Tijd</label><input id="newOpm" type="text" placeholder="bijv. Tijdens het eten" /></div>
       </div>
+      <label class="check-row">
+        <input id="newDialStop" type="checkbox" />
+        Alleen / extra tonen op de dag dat de dialyse stopt
+      </label>
       <div class="row">
         <button type="button" class="btn btn-green" onclick="addMed()">+ Toevoegen</button>
         <button type="button" class="btn" onclick="resetToDefaultSchema()">Standaardschema herstellen</button>
@@ -139,44 +198,68 @@
       const n = new Date();
       return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
     };
+    const addDaysIso = (isoDate, days) => {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + days);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    };
     const nowTime = () => new Date().toTimeString().slice(0, 5);
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-    // Vooraf ingeladen schema op basis van jouw Medicijnen Inname Rapport (2026-10-11)
     const DEFAULT_SCHEMA = [
       // MORGEN
-      { id: 'm_para', slot: 'morgen', naam: 'Paracetamol 500 g', dosering: '3x2', opmerking: '' },
-      { id: 'm_entr', slot: 'morgen', naam: 'Entresto 24 mg/26 mg', dosering: '2x1', opmerking: '' },
-      { id: 'm_fost', slot: 'morgen', naam: 'Foster Nexthaler', dosering: '200/6', opmerking: '' },
-      { id: 'm_alfa', slot: 'morgen', naam: 'Alfacalcidol Aurobin', dosering: '2x1', opmerking: '' },
-      { id: 'm_pant', slot: 'morgen', naam: 'Pantoprazol ARX 40 mg', dosering: '1', opmerking: '' },
-      { id: 'm_fluo', slot: 'morgen', naam: 'Fluoxetine 30 mg', dosering: '1', opmerking: '' },
-      { id: 'm_biso', slot: 'morgen', naam: 'Bisoprololfumaraat', dosering: '1', opmerking: '' },
-      { id: 'm_amio', slot: 'morgen', naam: 'Amiodarol HCL Aurobindo 200 mg', dosering: '1', opmerking: '' },
-      { id: 'm_dicl', slot: 'morgen', naam: 'Diclofenac', dosering: '3x1', opmerking: '' },
-      { id: 'm_seva', slot: 'morgen', naam: 'Sevelameer', dosering: '1 a 2', opmerking: 'Tijdens het eten' },
+      { id: 'm_para', slot: 'morgen', naam: 'Paracetamol 500 g', dosering: '3x2', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_entr', slot: 'morgen', naam: 'Entresto 24 mg/26 mg', dosering: '2x1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_fost', slot: 'morgen', naam: 'Foster Nexthaler', dosering: '200/6', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_alfa', slot: 'morgen', naam: 'Alfacalcidol Aurobin', dosering: '2x1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_pant', slot: 'morgen', naam: 'Pantoprazol ARX 40 mg', dosering: '1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_fluo', slot: 'morgen', naam: 'Fluoxetine 30 mg', dosering: '1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_biso', slot: 'morgen', naam: 'Bisoprololfumaraat', dosering: '1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_amio', slot: 'morgen', naam: 'Amiodarol HCL Aurobindo 200 mg', dosering: '1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_dicl', slot: 'morgen', naam: 'Diclofenac', dosering: '3x1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'm_seva', slot: 'morgen', naam: 'Sevelameer', dosering: '1 a 2', opmerking: 'Tijdens het eten', actief: true, bijDialyseStop: false },
       // MIDDAG
-      { id: 'mi_para', slot: 'middag', naam: 'Paracetamol 500 g', dosering: '3x2', opmerking: '' },
-      { id: 'mi_dicl', slot: 'middag', naam: 'Diclofenac', dosering: '3x1', opmerking: '' },
-      { id: 'mi_seva', slot: 'middag', naam: 'Sevelameer', dosering: '1 a 2', opmerking: 'Tijdens het eten' },
+      { id: 'mi_para', slot: 'middag', naam: 'Paracetamol 500 g', dosering: '3x2', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'mi_dicl', slot: 'middag', naam: 'Diclofenac', dosering: '3x1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'mi_seva', slot: 'middag', naam: 'Sevelameer', dosering: '1 a 2', opmerking: 'Tijdens het eten', actief: true, bijDialyseStop: false },
       // AVOND
-      { id: 'a_para', slot: 'avond', naam: 'Paracetamol 500 g', dosering: '3x2', opmerking: '' },
-      { id: 'a_entr', slot: 'avond', naam: 'Entresto 24 mg/26 mg', dosering: '2x1', opmerking: '' },
-      { id: 'a_pram', slot: 'avond', naam: 'Pramipexol Aurobin', dosering: '1x2', opmerking: 'Tijd: 19:00' },
-      { id: 'a_acen', slot: 'avond', naam: 'Acenocoumarol CF', dosering: 'Volgens schema', opmerking: 'Avond eten' },
-      { id: 'a_fost', slot: 'avond', naam: 'Foster Nexthaler', dosering: '200/6', opmerking: '' },
-      { id: 'a_dicl', slot: 'avond', naam: 'Diclofenac', dosering: '3x1', opmerking: '' },
-      { id: 'a_seva', slot: 'avond', naam: 'Sevelameer', dosering: '1 a 2', opmerking: 'Tijdens het eten' }
+      { id: 'a_para', slot: 'avond', naam: 'Paracetamol 500 g', dosering: '3x2', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'a_entr', slot: 'avond', naam: 'Entresto 24 mg/26 mg', dosering: '2x1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'a_pram', slot: 'avond', naam: 'Pramipexol Aurobin', dosering: '1x2', opmerking: 'Tijd: 19:00', actief: true, bijDialyseStop: false },
+      { id: 'a_acen', slot: 'avond', naam: 'Acenocoumarol CF', dosering: 'Volgens schema', opmerking: 'Avond eten', actief: true, bijDialyseStop: false },
+      { id: 'a_fost', slot: 'avond', naam: 'Foster Nexthaler', dosering: '200/6', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'a_dicl', slot: 'avond', naam: 'Diclofenac', dosering: '3x1', opmerking: '', actief: true, bijDialyseStop: false },
+      { id: 'a_seva', slot: 'avond', naam: 'Sevelameer', dosering: '1 a 2', opmerking: 'Tijdens het eten', actief: true, bijDialyseStop: false }
     ];
+
+    const isActief = (m) => m.actief !== false;
+
+    function normalizeSchema(arr) {
+      return (Array.isArray(arr) ? arr : []).map((m) => ({
+        ...m,
+        actief: m.actief !== false,
+        bijDialyseStop: !!m.bijDialyseStop
+      }));
+    }
 
     let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     state.medicatie = {
-      schema: Array.isArray(state.medicatie?.schema) && state.medicatie.schema.length ? state.medicatie.schema : [...DEFAULT_SCHEMA],
+      schema: normalizeSchema(Array.isArray(state.medicatie?.schema) && state.medicatie.schema.length ? state.medicatie.schema : DEFAULT_SCHEMA),
       logs: state.medicatie?.logs || {},
       ...(state.medicatie || {})
     };
-    if (!Array.isArray(state.medicatie.schema) || !state.medicatie.schema.length) {
-      state.medicatie.schema = [...DEFAULT_SCHEMA];
+    state.medicatie.schema = normalizeSchema(state.medicatie.schema.length ? state.medicatie.schema : DEFAULT_SCHEMA);
+
+    function getDialyseStopDate(s) {
+      const dial = s.dialyse?.actief;
+      if (!dial) return null;
+      if (dial.stopDatum) return dial.stopDatum;
+      const sDate = dial.startDatum || dial.afspraakDatum;
+      if (!sDate) return null;
+      if (dial.dagNacht === 'nacht' || (dial.startTijd && dial.stopTijd && dial.stopTijd <= dial.startTijd)) {
+        return addDaysIso(sDate, 1);
+      }
+      return sDate;
     }
 
     function setSync(mode, txt) {
@@ -223,19 +306,56 @@
       saveAll();
     };
 
+    window.toggleActive = (id) => {
+      const med = state.medicatie.schema.find((m) => m.id === id);
+      if (!med) return;
+      med.actief = !isActief(med);
+      saveAll();
+    };
+
+    window.toggleDialStop = (id) => {
+      const med = state.medicatie.schema.find((m) => m.id === id);
+      if (!med) return;
+      med.bijDialyseStop = !med.bijDialyseStop;
+      saveAll();
+    };
+
+    function createMedObject(slot, naam, dosering, opmerking, bijDialyseStop) {
+      return {
+        id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        slot,
+        naam,
+        dosering,
+        opmerking,
+        actief: true,
+        bijDialyseStop: !!bijDialyseStop
+      };
+    }
+
+    window.addMedFromOverview = () => {
+      const naam = ovNaam.value.trim();
+      if (!naam) { msgOverview.textContent = 'Vul een medicijnnaam in.'; return; }
+      state.medicatie.schema.push(
+        createMedObject(ovSlot.value, naam, ovDos.value.trim(), ovOpm.value.trim(), ovDialStop.checked)
+      );
+      ovNaam.value = '';
+      ovDos.value = '';
+      ovOpm.value = '';
+      ovDialStop.checked = false;
+      msgOverview.textContent = 'Medicijn toegevoegd en op Actief gezet.';
+      saveAll();
+    };
+
     window.addMed = () => {
       const naam = newNaam.value.trim();
       if (!naam) { msgBeheer.textContent = 'Vul een medicijnnaam in.'; return; }
-      state.medicatie.schema.push({
-        id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-        slot: newSlot.value,
-        naam,
-        dosering: newDos.value.trim(),
-        opmerking: newOpm.value.trim()
-      });
+      state.medicatie.schema.push(
+        createMedObject(newSlot.value, naam, newDos.value.trim(), newOpm.value.trim(), newDialStop.checked)
+      );
       newNaam.value = '';
       newDos.value = '';
       newOpm.value = '';
+      newDialStop.checked = false;
       msgBeheer.textContent = 'Medicijn toegevoegd.';
       saveAll();
     };
@@ -248,7 +368,7 @@
 
     window.resetToDefaultSchema = () => {
       if (!confirm('Standaardschema uit het rapport terugzetten?')) return;
-      state.medicatie.schema = [...DEFAULT_SCHEMA];
+      state.medicatie.schema = normalizeSchema(DEFAULT_SCHEMA);
       msgBeheer.textContent = 'Standaardschema hersteld.';
       saveAll();
     };
@@ -256,7 +376,7 @@
     window.exportPdf = () => {
       const d = activeDate.value || todayIso();
       const dayLog = state.medicatie.logs[d] || {};
-      const schema = state.medicatie.schema || [];
+      const schema = state.medicatie.schema.filter(isActief);
       const sectionHtml = (slot, title) => {
         const items = schema.filter((m) => m.slot === slot);
         if (!items.length) return '';
@@ -298,13 +418,55 @@
       win.document.close();
     };
 
+    function renderDialyseStopBlock(d, dayLog) {
+      const stopDate = getDialyseStopDate(state);
+      const block = document.getElementById('dialyseStopBlock');
+      const list = document.getElementById('dialyseStopList');
+      const meta = document.getElementById('dialyseStopMeta');
+
+      if (!stopDate || stopDate !== d) {
+        block.style.display = 'none';
+        return;
+      }
+
+      block.style.display = 'block';
+      const stopTijd = state.dialyse?.actief?.stopTijd;
+      meta.textContent = stopTijd ? `Dialyse stopt op ${stopDate} om ${stopTijd}` : `Dialyse stopt op ${stopDate}`;
+
+      const flagged = (state.medicatie.schema || []).filter((m) => isActief(m) && m.bijDialyseStop);
+      if (!flagged.length) {
+        list.innerHTML = '<div class="msg" style="margin:0;">Geen medicijnen gemarkeerd voor dialyse-stop. Vink bij Beheer of Overzicht <em>"Alleen / extra tonen op de dag dat de dialyse stopt"</em> aan.</div>';
+        return;
+      }
+
+      list.innerHTML = flagged.map((m) => {
+        const st = dayLog[m.id];
+        const done = !!(st && st.taken);
+        return `
+          <div class="med-item ${done ? 'done' : 'todo'}" style="margin-bottom:8px;">
+            <div>
+              <div class="med-name">${esc(m.naam)} <span class="badge">${esc(m.slot)}</span></div>
+              <div class="med-meta">
+                Dosering: <strong>${esc(m.dosering || '—')}</strong>
+                ${m.opmerking ? ` · ${esc(m.opmerking)}` : ''}
+                ${done && st.tijd ? ` · <span style="color:var(--green);">Ingenomen om ${esc(st.tijd)}</span>` : ''}
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm ${done ? 'btn-green' : 'btn-orange'}" onclick="toggleMed('${esc(m.id)}')">
+              ${done ? '✔ Ja' : 'X Nee'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderSlot(slot, targetId) {
       const d = activeDate.value || todayIso();
       const dayLog = state.medicatie.logs[d] || {};
-      const items = (state.medicatie.schema || []).filter((m) => m.slot === slot);
+      const items = (state.medicatie.schema || []).filter((m) => m.slot === slot && isActief(m));
       const el = document.getElementById(targetId);
       if (!items.length) {
-        el.innerHTML = '<div class="card msg">Geen medicijnen voor dit dagdeel.</div>';
+        el.innerHTML = '<div class="card msg">Geen actieve medicijnen voor dit dagdeel.</div>';
         return;
       }
       el.innerHTML = items.map((m) => {
@@ -313,7 +475,10 @@
         return `
           <div class="med-item ${done ? 'done' : 'todo'}">
             <div>
-              <div class="med-name">${esc(m.naam)}</div>
+              <div class="med-name">
+                ${esc(m.naam)}
+                ${m.bijDialyseStop ? '<span class="badge dial">Dialyse-stop</span>' : ''}
+              </div>
               <div class="med-meta">
                 Dosering: <strong>${esc(m.dosering || '—')}</strong>
                 ${m.opmerking ? ` · ${esc(m.opmerking)}` : ''}
@@ -332,19 +497,28 @@
       const d = activeDate.value || todayIso();
       const dayLog = state.medicatie.logs[d] || {};
       const schema = state.medicatie.schema || [];
-      const takenCount = schema.filter((m) => dayLog[m.id]?.taken).length;
-      const pct = schema.length ? Math.round((takenCount / schema.length) * 100) : 0;
+      const activeSchema = schema.filter(isActief);
+      const takenCount = activeSchema.filter((m) => dayLog[m.id]?.taken).length;
+      const pct = activeSchema.length ? Math.round((takenCount / activeSchema.length) * 100) : 0;
 
-      daySummary.textContent = `${takenCount} / ${schema.length} ingenomen (${pct}%)`;
+      daySummary.textContent = `${takenCount} / ${activeSchema.length} ingenomen (${pct}%)`;
       daySub.textContent = d === todayIso() ? `Vandaag (${d})` : `Datum: ${d}`;
       progressFill.style.width = `${pct}%`;
 
+      renderDialyseStopBlock(d, dayLog);
       renderSlot('morgen', 't-morgen');
       renderSlot('middag', 't-middag');
       renderSlot('avond', 't-avond');
 
+      const fStatus = filterStatus.value || 'actief';
+      const filteredSchema = schema.filter((m) => {
+        if (fStatus === 'actief') return isActief(m);
+        if (fStatus === 'inactief') return !isActief(m);
+        return true;
+      });
+
       overzichtBox.innerHTML = ['morgen', 'middag', 'avond'].map((slot) => {
-        const items = schema.filter((m) => m.slot === slot);
+        const items = filteredSchema.filter((m) => m.slot === slot);
         if (!items.length) return '';
         const title = slot.charAt(0).toUpperCase() + slot.slice(1);
         return `
@@ -353,29 +527,56 @@
             ${items.map((m) => {
               const st = dayLog[m.id];
               const done = !!(st && st.taken);
+              const act = isActief(m);
               return `
-                <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.9rem;">
-                  <span>${esc(m.naam)} <span class="badge">${esc(m.dosering || '—')}</span></span>
-                  <span style="color:${done ? 'var(--green)' : 'var(--red)'}; font-weight:700;">
-                    ${done ? `✔ Ja (${esc(st.tijd || '')})` : 'X Nee'}
-                  </span>
+                <div class="overview-row" style="${act ? '' : 'opacity:0.6;'}">
+                  <div>
+                    <strong>${esc(m.naam)}</strong>
+                    <span class="badge">${esc(m.dosering || '—')}</span>
+                    <span class="badge ${act ? 'ok' : 'off'}">${act ? 'Actief' : 'Non-actief'}</span>
+                    ${m.bijDialyseStop ? '<span class="badge dial">Dialyse-stop</span>' : ''}
+                    ${m.opmerking ? `<div style="font-size:0.8rem; color:var(--muted); margin-top:2px;">${esc(m.opmerking)}</div>` : ''}
+                  </div>
+                  <div class="row" style="margin:0;">
+                    <span style="color:${done ? 'var(--green)' : 'var(--red)'}; font-weight:700; font-size:0.86rem;">
+                      ${done ? `✔ Ja (${esc(st.tijd || '')})` : 'X Nee'}
+                    </span>
+                    <button type="button" class="btn btn-sm ${act ? '' : 'btn-green'}" onclick="toggleActive('${esc(m.id)}')">
+                      ${act ? 'Zet non-actief' : 'Zet actief'}
+                    </button>
+                  </div>
                 </div>
               `;
             }).join('')}
           </div>
         `;
-      }).join('');
+      }).join('') || '<div class="card msg">Geen medicijnen voor dit filter.</div>';
 
-      beheerList.innerHTML = schema.map((m) => `
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:8px;">
-          <div>
-            <strong>${esc(m.naam)}</strong>
-            <span class="badge">${esc(m.slot)}</span>
-            <div style="font-size:0.82rem; color:var(--muted);">${esc(m.dosering || '—')} ${m.opmerking ? '· ' + esc(m.opmerking) : ''}</div>
+      beheerList.innerHTML = schema.map((m) => {
+        const act = isActief(m);
+        return `
+          <div class="med-item ${act ? 'done' : 'inactive'}" style="margin-bottom:8px;">
+            <div>
+              <div class="med-name">
+                ${esc(m.naam)}
+                <span class="badge">${esc(m.slot)}</span>
+                <span class="badge ${act ? 'ok' : 'off'}">${act ? 'Actief' : 'Non-actief'}</span>
+                ${m.bijDialyseStop ? '<span class="badge dial">Dialyse-stop</span>' : ''}
+              </div>
+              <div class="med-meta">${esc(m.dosering || '—')} ${m.opmerking ? '· ' + esc(m.opmerking) : ''}</div>
+            </div>
+            <div class="row" style="margin:0;">
+              <button type="button" class="btn btn-sm" onclick="toggleDialStop('${esc(m.id)}')">
+                ${m.bijDialyseStop ? '✓ Dialyse-stop' : '+ Dialyse-stop'}
+              </button>
+              <button type="button" class="btn btn-sm ${act ? '' : 'btn-green'}" onclick="toggleActive('${esc(m.id)}')">
+                ${act ? 'Non-actief' : 'Actief'}
+              </button>
+              <button type="button" class="btn btn-sm btn-red" onclick="delMed('${esc(m.id)}')">Verwijderen</button>
+            </div>
           </div>
-          <button type="button" class="btn btn-sm btn-red" onclick="delMed('${esc(m.id)}')">Verwijderen</button>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     onAuthStateChanged(auth, async (u) => {
@@ -390,7 +591,7 @@
           state = {
             ...data,
             medicatie: {
-              schema: Array.isArray(data.medicatie?.schema) && data.medicatie.schema.length ? data.medicatie.schema : [...DEFAULT_SCHEMA],
+              schema: normalizeSchema(Array.isArray(data.medicatie?.schema) && data.medicatie.schema.length ? data.medicatie.schema : DEFAULT_SCHEMA),
               logs: data.medicatie?.logs || {}
             }
           };

@@ -75,12 +75,12 @@
       </div>
 
       <div class="grid">
-        <div><label>Afspraak datum</label><input id="afspraakDatum" type="date" onchange="syncDatesFromAfspraak()" /></div>
+        <div><label>Afspraak datum</label><input id="afspraakDatum" type="date" onchange="syncDatesFromAfspraak(true)" /></div>
         <div><label>Afspraak tijd</label><input id="afspraakTijd" type="time" /></div>
         <div><label>Start datum (= Afspraak)</label><input id="startDatum" type="date" readonly /></div>
-        <div><label>Start tijd</label><input id="startTijd" type="time" oninput="refreshDuration()" /></div>
+        <div><label>Start tijd</label><input id="startTijd" type="time" oninput="applyShiftStopTime(false); refreshDuration();" /></div>
         <div><label>Stop datum</label><input id="stopDatum" type="date" readonly /></div>
-        <div><label>Stop tijd</label><input id="stopTijd" type="time" oninput="refreshDuration()" /></div>
+        <div><label>Stop tijd</label><input id="stopTijd" type="time" oninput="stopTijd.dataset.manual='1'; syncStopDateFromTime(); refreshDuration();" /></div>
       </div>
 
       <div class="duration-box">
@@ -91,6 +91,7 @@
       <div class="row">
         <button class="btn btn-primary" onclick="nowField('start')">Nu starten</button>
         <button class="btn btn-primary" onclick="nowField('stop')">Nu stoppen</button>
+        <button class="btn" onclick="resetAutoStop()">↻ Auto stoptijd</button>
         <button class="btn btn-green" onclick="saveTijden()">Opslaan</button>
       </div>
       <div class="msg" id="msgTijden"></div>
@@ -166,6 +167,8 @@
       <h3 style="margin-top:0;">Dialyse &amp; Monitor Instellingen</h3>
       <div class="grid">
         <div><label>Standaard drooggewicht (kg)</label><input id="cfgDry" type="number" step="0.1" /></div>
+        <div><label>Stop tijd Nacht (aanpasbaar)</label><input id="cfgNightStop" type="time" /></div>
+        <div><label>Duur Dag-dialyse (uren)</label><input id="cfgDayHours" type="number" step="0.5" min="1" max="12" /></div>
         <div><label>UF-marge Nacht (L)</label><input id="cfgUfMarginNight" type="number" step="0.05" /></div>
         <div><label>UF-marge Dag (L)</label><input id="cfgUfMarginDay" type="number" step="0.05" /></div>
         <div><label>UF-grens oranje (L)</label><input id="cfgUfOrange" type="number" step="0.1" /></div>
@@ -198,6 +201,17 @@
       const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
       dt.setUTCDate(dt.getUTCDate() + days);
       return dt.toISOString().slice(0, 10);
+    }
+
+    function addMinutesToDateTime(isoDate, hmTime, mins) {
+      const [y, m, d] = (isoDate || today()).split('-').map(Number);
+      const [hh, mm] = (hmTime || '00:00').split(':').map(Number);
+      const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1, hh || 0, mm || 0));
+      dt.setUTCMinutes(dt.getUTCMinutes() + mins);
+      return {
+        date: dt.toISOString().slice(0, 10),
+        time: dt.toISOString().slice(11, 16)
+      };
     }
 
     function parseDateTime(isoDate, hmTime) {
@@ -244,6 +258,8 @@
 
     const defaultInstellingen = () => ({
       droogGewicht: 109,
+      nightStopTime: '06:00',
+      dayDurationHours: 4,
       ufMarginNight: 0.3,
       ufMarginDay: 0.6,
       ufOrange: 4.0,
@@ -339,6 +355,52 @@
       btnNacht.classList.toggle('active', currentShiftMode === 'nacht');
     }
 
+    window.syncStopDateFromTime = () => {
+      const sDate = startDatum.value || today();
+      const sTime = startTijd.value || '';
+      const eTime = stopTijd.value || '';
+      if (!sTime || !eTime) {
+        stopDatum.value = currentShiftMode === 'nacht' ? addDays(sDate, 1) : sDate;
+        return;
+      }
+      if (currentShiftMode === 'nacht') {
+        stopDatum.value = eTime <= sTime ? addDays(sDate, 1) : sDate;
+      } else {
+        stopDatum.value = eTime < sTime ? addDays(sDate, 1) : sDate;
+      }
+    };
+
+    window.applyShiftStopTime = (force = false) => {
+      const cfg = state.dialyse.instellingen;
+      const sDate = startDatum.value || today();
+      const sTime = startTijd.value || '';
+      if (!force && stopTijd.dataset.manual === '1') {
+        window.syncStopDateFromTime();
+        return;
+      }
+      if (currentShiftMode === 'dag') {
+        if (!sTime) {
+          stopDatum.value = sDate;
+          return;
+        }
+        const hours = Number(cfg.dayDurationHours) > 0 ? Number(cfg.dayDurationHours) : 4;
+        const end = addMinutesToDateTime(sDate, sTime, Math.round(hours * 60));
+        stopDatum.value = end.date;
+        stopTijd.value = end.time;
+      } else {
+        const nStop = cfg.nightStopTime || '06:00';
+        stopTijd.value = nStop;
+        stopDatum.value = (sTime && nStop <= sTime) ? addDays(sDate, 1) : sDate;
+      }
+      delete stopTijd.dataset.manual;
+    };
+
+    window.resetAutoStop = () => {
+      delete stopTijd.dataset.manual;
+      window.applyShiftStopTime(true);
+      window.refreshDuration();
+    };
+
     window.refreshDuration = () => {
       const dur = calcDuration(startDatum.value, startTijd.value, stopDatum.value, stopTijd.value);
       duurDisplay.textContent = dur.text;
@@ -347,16 +409,17 @@
 
     window.setShiftMode = (mode) => {
       currentShiftMode = mode === 'dag' ? 'dag' : 'nacht';
+      delete stopTijd.dataset.manual;
       paintShiftButtons();
-      window.syncDatesFromAfspraak();
+      window.syncDatesFromAfspraak(true);
       window.calcUf();
     };
 
-    window.syncDatesFromAfspraak = () => {
+    window.syncDatesFromAfspraak = (forceStop = false) => {
       const afs = afspraakDatum.value || today();
       afspraakDatum.value = afs;
       startDatum.value = afs;
-      stopDatum.value = currentShiftMode === 'nacht' ? addDays(afs, 1) : afs;
+      window.applyShiftStopTime(forceStop);
       window.refreshDuration();
     };
 
@@ -364,16 +427,21 @@
       const t = new Date().toTimeString().slice(0, 5);
       if (k === 'start') {
         afspraakDatum.value = afspraakDatum.value || today();
-        window.syncDatesFromAfspraak();
+        startDatum.value = afspraakDatum.value;
         startTijd.value = t;
+        delete stopTijd.dataset.manual;
+        window.applyShiftStopTime(true);
       } else {
         stopTijd.value = t;
+        stopTijd.dataset.manual = '1';
+        window.syncStopDateFromTime();
       }
       window.refreshDuration();
     };
 
     window.saveTijden = () => {
-      window.syncDatesFromAfspraak();
+      startDatum.value = afspraakDatum.value || today();
+      window.syncStopDateFromTime();
       const dur = calcDuration(startDatum.value, startTijd.value, stopDatum.value, stopTijd.value);
       const cfg = state.dialyse.instellingen;
       const margin = currentShiftMode === 'dag' ? cfg.ufMarginDay : cfg.ufMarginNight;
@@ -481,6 +549,7 @@
       state.dialyse.regels.unshift({ ...state.dialyse.actief, afgerondOp: new Date().toISOString() });
       state.dialyse.actief = makeSession(state.dialyse.instellingen.droogGewicht);
       currentShiftMode = state.dialyse.actief.dagNacht;
+      delete stopTijd.dataset.manual;
       draftNurses = [];
       saveAll();
       openTab('overzicht');
@@ -488,6 +557,8 @@
 
     window.saveInstellingen = () => {
       const dryVal = parseFloat(cfgDry.value);
+      const nightStopVal = (cfgNightStop.value || '06:00').trim();
+      const dayHoursVal = parseFloat(cfgDayHours.value);
       const nightVal = parseFloat(cfgUfMarginNight.value);
       const dayVal = parseFloat(cfgUfMarginDay.value);
       const orVal = parseFloat(cfgUfOrange.value);
@@ -496,6 +567,8 @@
 
       state.dialyse.instellingen = {
         droogGewicht: Number.isFinite(dryVal) ? dryVal : 109,
+        nightStopTime: nightStopVal || '06:00',
+        dayDurationHours: Number.isFinite(dayHoursVal) && dayHoursVal > 0 ? dayHoursVal : 4,
         ufMarginNight: Number.isFinite(nightVal) ? nightVal : 0.3,
         ufMarginDay: Number.isFinite(dayVal) ? dayVal : 0.6,
         ufOrange: Number.isFinite(orVal) ? orVal : 4.0,
@@ -503,6 +576,7 @@
         fluidLimit: Number.isFinite(flVal) && flVal > 0 ? flVal : 1000
       };
       state.dialyse.actief.droogGewicht = state.dialyse.instellingen.droogGewicht;
+      delete stopTijd.dataset.manual;
       saveAll();
       msgInst.textContent = 'Instellingen opgeslagen.';
     };
@@ -641,7 +715,7 @@
   </header>
   ${rowsHtml}
   <footer class="footer">
-    <span>Marges: Nacht +${esc(cfg.ufMarginNight.toFixed(1))} L · Dag +${esc(cfg.ufMarginDay.toFixed(1))} L · UF-drempels: Oranje ≥ ${esc(cfg.ufOrange)} L · Rood ≥ ${esc(cfg.ufRed)} L</span>
+    <span>Marges: Nacht +${esc(cfg.ufMarginNight.toFixed(1))} L · Dag +${esc(cfg.ufMarginDay.toFixed(1))} L · Nachtstop ${esc(cfg.nightStopTime)} · Dagduur ${esc(cfg.dayDurationHours)}u</span>
     <span>Totale duur: ${esc(totalText)} · Sessies: ${list.length}</span>
   </footer>
   <script>window.onload = () => setTimeout(() => window.print(), 250);<\/script>
@@ -669,9 +743,14 @@
       afspraakDatum.value = a.afspraakDatum || today();
       afspraakTijd.value = a.afspraakTijd || '';
       startDatum.value = afspraakDatum.value;
-      stopDatum.value = a.stopDatum || (currentShiftMode === 'nacht' ? addDays(afspraakDatum.value, 1) : afspraakDatum.value);
       startTijd.value = a.startTijd || '';
       stopTijd.value = a.stopTijd || '';
+      delete stopTijd.dataset.manual;
+      if (!a.stopTijd) {
+        window.applyShiftStopTime(true);
+      } else {
+        stopDatum.value = a.stopDatum || (currentShiftMode === 'nacht' ? addDays(afspraakDatum.value, 1) : afspraakDatum.value);
+      }
       window.refreshDuration();
 
       dry.value = a.droogGewicht ?? cfg.droogGewicht ?? 109;
@@ -690,6 +769,8 @@
       sys.value = a.bpSys ?? ''; dia.value = a.bpDia ?? ''; hr.value = a.hartslag ?? ''; verslag.value = a.verslag || '';
 
       cfgDry.value = cfg.droogGewicht;
+      cfgNightStop.value = cfg.nightStopTime || '06:00';
+      cfgDayHours.value = cfg.dayDurationHours ?? 4;
       cfgUfMarginNight.value = cfg.ufMarginNight;
       cfgUfMarginDay.value = cfg.ufMarginDay;
       cfgUfOrange.value = cfg.ufOrange;

@@ -43,7 +43,9 @@
 
     .selected-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
-    input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 0.84rem; color: var(--muted); }
+    input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 1rem; margin-top: 5px; }
     .log-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
     .log-item:last-child { border-bottom: none; }
     .msg { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
@@ -55,12 +57,39 @@
       <a class="btn" href="./index.html">⬅ Launcher</a>
       <strong>Vochtinname</strong>
     </div>
-    <div style="font-size:0.85rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
-      <span class="dot" id="syncDot"></span><span id="syncTxt">Lokaal</span>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-sm" onclick="toggleSettings()">⚙️ Instellingen</button>
+      <div style="font-size:0.85rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
+        <span class="dot" id="syncDot"></span><span id="syncTxt">Lokaal</span>
+      </div>
     </div>
   </header>
 
   <main>
+    <section class="card" id="settingsCard" style="display:none;">
+      <h3 style="margin:0 0 8px 0;">Instellingen Vocht</h3>
+      <div class="grid-3">
+        <div>
+          <label>48u startdatum</label>
+          <input id="cfgStartDate" type="date" />
+        </div>
+        <div>
+          <label>48u starttijd</label>
+          <input id="cfgStartTime" type="time" />
+        </div>
+        <div>
+          <label>Daglimiet (ml)</label>
+          <input id="cfgLimit24" type="number" step="50" min="100" placeholder="1000" />
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-green" onclick="saveSettings()">Opslaan</button>
+        <button type="button" class="btn" onclick="setStartNow()">🕒 Nu als start</button>
+        <button type="button" class="btn" onclick="clearStart48()">Wis 48u start (dialyse-stop)</button>
+      </div>
+      <div class="msg" id="cfgMsg"></div>
+    </section>
+
     <section class="card">
       <div class="meter">
         <div class="meter-head">
@@ -76,8 +105,8 @@
       <div class="meter">
         <div class="meter-head">
           <div>
-            <div class="meter-title">48 uur (sinds stop dialyse)</div>
-            <div class="meter-sub" id="sub48">Geen stop-tijd gevonden in Dialyse</div>
+            <div class="meter-title">48 uur</div>
+            <div class="meter-sub" id="sub48">Geen start-tijd ingesteld</div>
           </div>
           <div class="meter-val" id="val48">0 / 2000 ml</div>
         </div>
@@ -151,11 +180,18 @@
       items: [...DEFAULT_ITEMS],
       qtys: [...DEFAULT_QTYS],
       logs: [],
+      instellingen: { start48Datum: '', start48Tijd: '', fluidLimit: 1000 },
       ...(state.vocht || {})
     };
     if (!Array.isArray(state.vocht.logs)) state.vocht.logs = [];
     if (!Array.isArray(state.vocht.items) || !state.vocht.items.length) state.vocht.items = [...DEFAULT_ITEMS];
     if (!Array.isArray(state.vocht.qtys) || !state.vocht.qtys.length) state.vocht.qtys = [...DEFAULT_QTYS];
+    state.vocht.instellingen = {
+      start48Datum: '',
+      start48Tijd: '',
+      fluidLimit: 1000,
+      ...(state.vocht.instellingen || {})
+    };
 
     let selectedItem = state.vocht.items[0]?.name || 'Water';
 
@@ -166,9 +202,12 @@
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
     function getLimits() {
-      const daily = Number(state.dialyse?.instellingen?.fluidLimit);
-      const limit24 = Number.isFinite(daily) && daily > 0 ? daily : 1000;
-      return { limit24, limit48: limit24 * 2 };
+      const cfgLimit = Number(state.vocht?.instellingen?.fluidLimit);
+      const dialLimit = Number(state.dialyse?.instellingen?.fluidLimit);
+      const daily = (Number.isFinite(cfgLimit) && cfgLimit > 0)
+        ? cfgLimit
+        : ((Number.isFinite(dialLimit) && dialLimit > 0) ? dialLimit : 1000);
+      return { limit24: daily, limit48: daily * 2 };
     }
 
     function parseLocalDateTime(isoDate, hmTime) {
@@ -177,6 +216,12 @@
       const [hh, mm] = hmTime.split(':').map(Number);
       if (![y, m, d, hh, mm].every(Number.isFinite)) return null;
       return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+    }
+
+    function getConfiguredStart48Ms() {
+      const cfg = state.vocht?.instellingen;
+      if (!cfg?.start48Datum || !cfg?.start48Tijd) return null;
+      return parseLocalDateTime(cfg.start48Datum, cfg.start48Tijd);
     }
 
     function getLatestDialysisStopMs() {
@@ -200,6 +245,7 @@
     }
 
     function saveAll() {
+      state.updatedAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
       pushRemote().catch(() => {});
@@ -213,6 +259,45 @@
       syncDot.className = res.ok ? 'dot ok' : 'dot';
       syncTxt.textContent = res.ok ? 'Gesynct' : 'Fout';
     }
+
+    function fillSettingsForm() {
+      const cfg = state.vocht.instellingen || {};
+      cfgStartDate.value = cfg.start48Datum || '';
+      cfgStartTime.value = cfg.start48Tijd || '';
+      cfgLimit24.value = cfg.fluidLimit || getLimits().limit24;
+    }
+
+    window.toggleSettings = () => {
+      const show = settingsCard.style.display === 'none';
+      settingsCard.style.display = show ? 'block' : 'none';
+      if (show) fillSettingsForm();
+    };
+
+    window.setStartNow = () => {
+      const now = new Date();
+      cfgStartDate.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      cfgStartTime.value = now.toTimeString().slice(0, 5);
+    };
+
+    window.saveSettings = () => {
+      const limitVal = parseInt(cfgLimit24.value, 10);
+      state.vocht.instellingen = {
+        start48Datum: cfgStartDate.value || '',
+        start48Tijd: cfgStartTime.value || '',
+        fluidLimit: Number.isFinite(limitVal) && limitVal > 0 ? limitVal : 1000
+      };
+      cfgMsg.textContent = 'Instellingen opgeslagen.';
+      saveAll();
+    };
+
+    window.clearStart48 = () => {
+      cfgStartDate.value = '';
+      cfgStartTime.value = '';
+      state.vocht.instellingen.start48Datum = '';
+      state.vocht.instellingen.start48Tijd = '';
+      cfgMsg.textContent = 'Handmatige 48u start gewist (valt terug op dialyse-stop).';
+      saveAll();
+    };
 
     window.selectItem = (name) => { selectedItem = name; renderPos(); };
 
@@ -288,7 +373,11 @@
       const now = new Date();
       const startTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
       const endTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
-      const stopMs = getLatestDialysisStopMs();
+
+      const customStartMs = getConfiguredStart48Ms();
+      const dialStopMs = getLatestDialysisStopMs();
+      const start48Ms = customStartMs ?? dialStopMs;
+      const end48Ms = start48Ms != null ? start48Ms + 48 * 3600000 : null;
 
       let sum24 = 0;
       let sum48 = 0;
@@ -299,7 +388,9 @@
         if (!Number.isFinite(ms)) continue;
         const ml = Number(l.ml) || 0;
         const in24 = ms >= startTodayMs && ms <= endTodayMs;
-        const in48 = stopMs != null ? ms >= stopMs : ms >= (now.getTime() - 48 * 3600000);
+        const in48 = start48Ms != null
+          ? (ms >= start48Ms && ms <= end48Ms)
+          : (ms >= (now.getTime() - 48 * 3600000));
         if (in24) sum24 += ml;
         if (in48) sum48 += ml;
         if (in24 || in48) visibleLogs.push(l);
@@ -316,11 +407,12 @@
 
       val48.textContent = `${sum48} / ${limit48} ml`;
       val48.style.color = colorForRatio(r48);
-      if (stopMs != null) {
-        const st = new Date(stopMs).toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        sub48.textContent = `Sinds stop dialyse (${st}) · Resterend: ${Math.max(0, limit48 - sum48)} ml (${Math.round(r48 * 100)}%)`;
+      if (start48Ms != null) {
+        const st = new Date(start48Ms).toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const bron = customStartMs != null ? 'instelling' : 'stop dialyse';
+        sub48.textContent = `Vanaf ${st} (${bron}) · Resterend: ${Math.max(0, limit48 - sum48)} ml (${Math.round(r48 * 100)}%)`;
       } else {
-        sub48.textContent = `Geen dialyse-stoptijd gevonden (fallback: laatste 48u) · ${Math.round(r48 * 100)}%`;
+        sub48.textContent = `Geen start-tijd ingesteld (fallback: laatste 48u) · ${Math.round(r48 * 100)}%`;
       }
       bar48.style.width = `${Math.min(100, r48 * 100)}%`;
       bar48.style.background = colorForRatio(r48);
@@ -361,10 +453,17 @@
             vocht: {
               items: data.vocht?.items?.length ? data.vocht.items : [...DEFAULT_ITEMS],
               qtys: data.vocht?.qtys?.length ? data.vocht.qtys : [...DEFAULT_QTYS],
-              logs: Array.isArray(data.vocht?.logs) ? data.vocht.logs : []
+              logs: Array.isArray(data.vocht?.logs) ? data.vocht.logs : [],
+              instellingen: {
+                start48Datum: '',
+                start48Tijd: '',
+                fluidLimit: 1000,
+                ...(data.vocht?.instellingen || {})
+              }
             }
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (settingsCard.style.display !== 'none') fillSettingsForm();
           renderAll();
         }
         syncDot.className = 'dot ok';

@@ -90,9 +90,9 @@
           </select>
         </div>
         <div><label>Afspraak datum</label><input id="afspraakDatum" type="date" onchange="syncStartStopFromAppointment(); liveFormUpdate();" /></div>
-        <div><label>Afspraak tijd</label><input id="afspraakTijd" type="time" oninput="liveFormUpdate()" /></div>
+        <div><label>Afspraak tijd</label><input id="afspraakTijd" type="time" oninput="syncStartTimeFromAppointment(); liveFormUpdate();" /></div>
         <div><label>Start datum</label><input id="startDatum" type="date" oninput="startDatum.dataset.manual='1'; liveFormUpdate();" /></div>
-        <div><label>Start tijd</label><input id="startTijd" type="time" oninput="liveFormUpdate()" /></div>
+        <div><label>Start tijd</label><input id="startTijd" type="time" oninput="startTijd.dataset.manual='1'; liveFormUpdate();" /></div>
         <div><label>Stop datum</label><input id="stopDatum" type="date" oninput="stopDatum.dataset.manual='1'; liveFormUpdate();" /></div>
         <div><label>Stop tijd</label><input id="stopTijd" type="time" oninput="liveFormUpdate()" /></div>
         <div>
@@ -414,6 +414,12 @@
       if (!stopDatum.dataset.manual || !stopDatum.value) stopDatum.value = d;
     };
 
+    window.syncStartTimeFromAppointment = () => {
+      const t = afspraakTijd.value;
+      if (!t) return;
+      if (!startTijd.dataset.manual || !startTijd.value) startTijd.value = t;
+    };
+
     function learnValue(arr, val) {
       const v = String(val || '').trim();
       if (!v) return;
@@ -475,7 +481,7 @@
         afspraakDatum: baseAfspraak,
         afspraakTijd: afspraakTijd.value || '',
         startDatum: sDatum,
-        startTijd: startTijd.value || '',
+        startTijd: startTijd.value || afspraakTijd.value || '',
         stopDatum: eDatum,
         stopTijd: stopTijd.value || '',
         van: van.value.trim(),
@@ -518,6 +524,7 @@
       startDatum.value = t;
       delete startDatum.dataset.manual;
       startTijd.value = '';
+      delete startTijd.dataset.manual;
       stopDatum.value = t;
       delete stopDatum.dataset.manual;
       stopTijd.value = '';
@@ -667,6 +674,8 @@
       startDatum.value = r.startDatum || '';
       startDatum.dataset.manual = '1';
       startTijd.value = r.startTijd || '';
+      if (r.startTijd && r.startTijd !== r.afspraakTijd) startTijd.dataset.manual = '1';
+      else delete startTijd.dataset.manual;
       stopDatum.value = r.stopDatum || '';
       stopDatum.dataset.manual = '1';
       stopTijd.value = r.stopTijd || '';
